@@ -73,6 +73,7 @@ operator with the corrected facts and what acting would now change, or a plain s
 would change nothing. The operator decides; until then it blocks only the work that depends on it.
 Recorded decisions bind executors, not the operator: when the operator orders what one forbids, do
 it, and record a new decision in this project's own record that names the old one and what is lost.
+A decision other text must not contradict is also declared, for `/decision-guard` to enforce.
 
 ### Checkpoints
 
@@ -532,7 +533,8 @@ widening it; a probe that widened access is reverted at once and read back.
 A check is evidence only if it can fail: it would come out false on the defect it guards, and one
 a task adds, fixes or restates has been seen to fail. A skipped or never-run check is no coverage.
 
-Claims distinguish observed, tested, inferred and not reached. Absence and inability to inspect
+Claims distinguish observed, tested, inferred and not reached, and a limit stated as a rule names
+its source (code, a document, a decision) or is called a convention. Absence and inability to inspect
 are never the same result, and *not found* proves only that it is not where you looked: in AWS,
 one account and one region (`check-aws` § *A resource the project uses but did not find here*).
 A claim in a record or from another party (a task's stated reason, an earlier task's pattern, a

@@ -872,6 +872,7 @@ section above** (`## Session: YYYY-MM-DD - Task X.Y`, inserted after the `---` b
 ### Key Decisions Made
 - [Any architectural or design decisions]
 - [Who made each one: `operator, YYYY-MM-DD: "<their words>"`, or `executor`]
+- [A governing decision the operator gave or restated also goes into `.claude/governing-decisions.json`, same commit (`/decision-guard`)]
 
 ### Issues Encountered
 - [Any problems and how they were resolved]

@@ -14,6 +14,9 @@
 # It REFUSES an architecture image under docs/architecture/ that the commit adds or
 # changes when the docs-check skill measures it too large to read where it is shown,
 # and NOTES what else docs-check finds in what the commit adds under docs/.
+# Where the commit's tree holds .claude/governing-decisions.json, it REFUSES a commit whose
+# staged text the decision-guard skill finds contradicting the operator's governing decisions,
+# or that decision-guard could not check; it also REFUSES a commit that removes that file.
 #
 # CANONICAL: edit ONLY at _project-template/.claude/hooks/pre-commit in
 # syndicate-playbooks-examples, then run /distribute-defaults. Do NOT hand-edit
@@ -237,7 +240,7 @@ done < <(git diff --cached --name-only -z --diff-filter=A "$BASE" 2>/dev/null)
 # outcome. This hook is the engine's: any change to it is reviewed in syndicate-playbooks-examples
 # and reaches a project only by distribution, which overwrites a copy that differs.
 # ---------------------------------------------------------------------------
-DISTRIBUTED_NAMES=" add-work central-sign-in check-aws consult-claude consult-codex distribute-defaults docs-check generate-architecture generate-phases naming-conventions open-work operational-mail operations-check overlay-check progress-check public-addresses refs-check repo-hygiene server-report setup setup-workflow-only start-session syndicate-connect syndicate-request syndicate-refresh-remote unattended-check update-progress "
+DISTRIBUTED_NAMES=" add-work central-sign-in check-aws consult-claude consult-codex decision-guard distribute-defaults docs-check generate-architecture generate-phases naming-conventions open-work operational-mail operations-check overlay-check progress-check public-addresses refs-check repo-hygiene server-report setup setup-workflow-only start-session syndicate-connect syndicate-request syndicate-refresh-remote unattended-check update-progress "
 CENTRAL_NAMES=" access-integrate access-maintain databridge-terms "
 
 project_code() {
@@ -594,6 +597,155 @@ if [ -n "$violations" ]; then
     echo "Commit by named paths (git commit -- <files>), never 'git add -A'."
   } >&2
   exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Governing decisions — runs the checker ONLY when the commit's tree (the index) holds
+# .claude/governing-decisions.json, staged in this commit or tracked before it. A project that
+# declares none, in HEAD, the index or the checkout, sees nothing: no checker runs, nothing is printed.
+#
+# Why: a decision the operator made was agreed in one session and lost in a later one, and the
+# operator had to repeat it. The operator, 2026-11-30: "we agree now and loose this later. prevent
+# this loss at all levels." A project declares each decision with the wording it replaced
+# (.claude/skills/decision-guard/SKILL.md), and this runs the distributed checker on what the commit
+# records, `decision_guard.py --check --staged`, so the replaced wording cannot come back in a commit.
+#
+# Fails CLOSED, where the docs/ and progress.json checks above fail open: a declaration is the
+# project asking for the check, and a check that did not run is never read as clean.
+#   - exit 1 (a contradiction, a copy, a pointer, home, live-glob or enforced_by problem, a failed
+#     self-test) refuses, printing the checker's findings: each names its file:line, the decision,
+#     its home and how the operator's new words supersede it.
+#   - exit 2 (NOT CHECKED: an invalid declaration, a file that is not UTF-8, git failing) and any
+#     other exit refuse as NOT CHECKED.
+#   - running past PRE_COMMIT_DECISION_GUARD_TIMEOUT seconds (default 60), where `timeout` exists,
+#     refuses, saying how to run the check by hand.
+#   - a declaration with no checker at .claude/skills/decision-guard/decision_guard.py refuses as
+#     NOT CHECKED, naming the missing checker: a declaration that nothing reads must not pass.
+#   - exit 1 counts as findings only with the checker's own summary line ("decision-guard: N
+#     finding(s) (..."); without it (a damaged checker, a SyntaxError is Python's exit 1) it refuses
+#     as NOT CHECKED, so nobody is sent to rewrite text that nothing found wrong.
+#   - a commit that removes the declaration HEAD holds (git rm, or git rm --cached that keeps it in the
+#     checkout) refuses: from that commit on nothing is checked, and only the operator's words remove
+#     a decision.
+# The one fail-open is no python3, as for docs-check above; a note then says the decisions were not
+# checked. Two more notes, never refusals: a declaration in the checkout that git does not track (no
+# commit is checked against it), and a live file the checker skipped as binary (it holds a NUL byte;
+# its summary names it). Otherwise exit 0 prints nothing. It reads the index (git's temporary one under
+# `git commit -- <path>`), never the working tree, for both the declaration and the text. Runs after
+# this guard's cheaper refusals and before .claude/hooks/pre-commit.d/, and only where git runs a
+# pre-commit hook. Override (audited): git commit --no-verify
+# ---------------------------------------------------------------------------
+GD_DECL=".claude/governing-decisions.json"
+GD_CHECK=".claude/skills/decision-guard/decision_guard.py"
+if ! git ls-files --cached -z -- "$GD_DECL" 2>/dev/null | tr '\0' '\n' | grep -qxF "$GD_DECL"; then
+  if [ "$(git cat-file -t "$BASE:$GD_DECL" 2>/dev/null)" = blob ]; then
+    {
+      echo "COMMIT BLOCKED by .claude/hooks/pre-commit — this commit removes the governing decisions."
+      if [ -e "$GD_DECL" ] || [ -L "$GD_DECL" ]; then
+        echo "$GD_DECL is in HEAD, and this commit does not record it: it is still"
+        echo "in the checkout, untracked (git rm --cached), where --list goes on showing decisions no commit checks."
+      else
+        echo "$GD_DECL is in HEAD, and this commit deletes it."
+      fi
+      echo "From this commit on no commit is checked against the decisions, and this one is not either."
+      echo "Only the operator's words remove a decision; never remove the declaration to get a commit through."
+      echo "To keep the decisions, bring it back and commit again:"
+      if [ -e "$GD_DECL" ] || [ -L "$GD_DECL" ]; then
+        echo "  git add $GD_DECL   (the copy in the checkout)"
+      fi
+      echo "  git checkout HEAD -- $GD_DECL   (the committed one)"
+      echo "If the operator has ruled that this project keeps no governing decisions, keep the file with an"
+      echo "empty list, {\"version\": 1, \"decisions\": []}, and quote their words and date in the commit message."
+      echo "Override (audited): git commit --no-verify"
+    } >&2
+    exit 1
+  elif [ -e "$GD_DECL" ] || [ -L "$GD_DECL" ]; then
+    echo "NOTE: governing decisions NOT CHECKED: $GD_DECL is in the checkout and git does not track it, so no commit is checked against it; git add it, in the same commit as the text it governs. NOT blocking this commit." >&2
+  fi
+else
+  if [ ! -f "$GD_CHECK" ]; then
+    {
+      echo "COMMIT BLOCKED by .claude/hooks/pre-commit — governing decisions NOT CHECKED."
+      echo "This commit's tree declares governing decisions in $GD_DECL, and the"
+      echo "checker that reads them, $GD_CHECK, is not there."
+      echo "A declaration with no checker never passes: nothing would refuse the wording it replaced."
+      echo "The engine's distribution delivers the checker to .claude/skills/decision-guard/. If this"
+      echo "checkout lost it, restore it from git (git checkout HEAD -- .claude/skills/decision-guard);"
+      echo "if it never arrived, ask syndicate-playbooks-examples through /syndicate-request for it."
+      echo "Override (audited): git commit --no-verify"
+    } >&2
+    exit 1
+  elif ! command -v python3 >/dev/null 2>&1; then
+    echo "NOTE: governing decisions NOT CHECKED: $GD_DECL declares them and there is no python3 to run decision-guard; NOT blocking this commit, as the docs/ check does not without python3." >&2
+  else
+    gd_limit="${PRE_COMMIT_DECISION_GUARD_TIMEOUT:-60}"
+    case "$gd_limit" in ''|*[!0-9]*|0) gd_limit=60 ;; esac
+    gd_bound=""
+    command -v timeout >/dev/null 2>&1 && gd_bound="timeout $gd_limit"
+    # shellcheck disable=SC2086  # $gd_bound is empty or two words on purpose
+    gd_out="$($gd_bound python3 -I "$GD_CHECK" --check --staged </dev/null 2>&1)"; gd_rc=$?
+    # The checker's own summary of its findings, printed last on every exit 1 of --check.
+    gd_found=""
+    grep -qE '^decision-guard: [0-9]+ findings? \(' <<<"$gd_out" && gd_found=1
+    if [ "$gd_rc" = 0 ]; then
+      if gd_bin="$(grep -E '^decision-guard: .* not read, binary: ' <<<"$gd_out")"; then
+        {
+          echo "NOTE: governing decisions: a live file decision-guard was to check holds a NUL byte, so it read it as"
+          echo "binary and did NOT check it (UTF-16 text without a byte-order mark reads so): save it as UTF-8."
+          echo "NOT blocking this commit. decision-guard said:"
+          printf '%s\n' "$gd_bin"
+        } >&2
+      fi
+    else
+      {
+        if [ -n "$gd_bound" ] && [ "$gd_rc" = 124 ]; then
+          echo "COMMIT BLOCKED by .claude/hooks/pre-commit — governing decisions NOT CHECKED: decision-guard did not finish within ${gd_limit}s (PRE_COMMIT_DECISION_GUARD_TIMEOUT)."
+          [ -n "$gd_out" ] && printf '%s\n' "$gd_out"
+          echo ""
+          echo "A check that did not finish is never read as a pass. Run it by hand to see what it"
+          echo "finds and how long it takes:"
+          echo "  python3 .claude/skills/decision-guard/decision_guard.py --check --staged"
+          echo "then commit again, with a longer bound for that commit if the check needs one:"
+          echo "  PRE_COMMIT_DECISION_GUARD_TIMEOUT=300 git commit ..."
+          echo "Override (audited): git commit --no-verify"
+        elif [ "$gd_rc" = 1 ] && [ -n "$gd_found" ]; then
+          echo "COMMIT BLOCKED by .claude/hooks/pre-commit — governing decisions (decision-guard)."
+          printf '%s\n' "$gd_out"
+          echo ""
+          echo "What this commit records contradicts a decision the operator made, declared in"
+          echo "$GD_DECL: each finding above names the file:line, the decision and"
+          echo "its home. Make the text agree with the decision. Only the operator's new words change a"
+          echo "decision: they go into $GD_DECL in the same commit as the text,"
+          echo "as a new entry whose \"supersedes\" names the old one, or the old entry rewritten with the"
+          echo "new words and date. Never change a decision to get a commit through."
+          echo "Re-check by hand with:"
+          echo "  python3 .claude/skills/decision-guard/decision_guard.py --check --staged"
+          echo "Each kind of finding and what to do: .claude/skills/decision-guard/SKILL.md."
+          echo "Override (audited; the commit then records text that contradicts the decision): git commit --no-verify"
+        else
+          echo "COMMIT BLOCKED by .claude/hooks/pre-commit — governing decisions NOT CHECKED (decision-guard exit $gd_rc)."
+          printf '%s\n' "$gd_out"
+          echo ""
+          echo "decision-guard could not check this commit against $GD_DECL, and a"
+          echo "check that did not run is never read as a pass."
+          if [ "$gd_rc" = 1 ]; then
+            echo "It exited 1 without its summary of findings, so the checker itself failed before it checked"
+            echo "anything (the lines above): a damaged or partial copy of $GD_CHECK,"
+            echo "or a python3 too old to run it. Restore it from git (git checkout HEAD -- .claude/skills/decision-guard);"
+            echo "if the copy git holds fails too, ask syndicate-playbooks-examples through /syndicate-request."
+          else
+            echo "Its lines above say why: a declaration that is not valid JSON, not version 1 or missing a"
+            echo "field (each problem on its own line), a file that is not UTF-8 text, or git failing. Fix"
+            echo "that, stage it, and commit again."
+          fi
+          echo "Re-check by hand with:"
+          echo "  python3 .claude/skills/decision-guard/decision_guard.py --check --staged"
+          echo "Override (audited): git commit --no-verify"
+        fi
+      } >&2
+      exit 1
+    fi
+  fi
 fi
 
 # The project's own commit checks (see the header): .claude/hooks/pre-commit.d/, after this guard's.
