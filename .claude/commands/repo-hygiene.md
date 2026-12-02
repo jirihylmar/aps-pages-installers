@@ -66,7 +66,7 @@ existing project after receiving these defaults) and catches up whatever the ses
 
 ```bash
 python3 - <<'PY'
-import json, os, re, sys, time
+import calendar, json, os, re, sys, time
 from pathlib import Path
 root = Path.cwd()
 findings = []
@@ -369,6 +369,18 @@ elif (root/"docs").is_dir():
         named = "; ".join(f"{u.get('path')} ({str(u.get('reason'))[:100]})" for u in unread[:5] if isinstance(u, dict))
         more = f"; +{len(unread) - 5} more" if len(unread) > 5 else ""
         findings.append(f"H: docs-check could not read {len(unread)} path(s): {named or (r.stderr or '').strip()[:300]}{more} — not checked, never clean")
+
+# (I) canonical documents: the tracked README.md, CLAUDE.md and AGENTS.md at any depth, docs/**/*.md and ops/**/*.md (/update-progress Step 2b), none in an _archive/, node_modules/, vendor/, docs/handoff/, work/, a working dir (B) or the distributed .claude/commands/, .claude/skills/, .agents/, and none dated. A topic folder elsewhere is not counted.
+_dated = lambda s: any(1 <= int(mo) <= 12 and 1 <= int(d or 1) <= calendar.monthrange(int(y), int(mo))[1] for t in (r"([-_])(\d\d)\2(\d\d)(?!\d)", r"()(\d\d)(\d\d)(?!\d)", r"([-_])(\d\d)()(?![-_]?\d)") for y, _, mo, d in re.findall(r"(?<!\d)((?:19|20)\d\d)" + t, s))   # docs-check's find_date, restated
+try:   # bounded: git and decision-guard each under a timeout. One home per declared decision is decision-guard --check's, never built twice here. What cannot be read or run is NOT CHECKED, never clean.
+    _n = sum(1 for p in subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, timeout=60, check=True).stdout.split("\0") if re.fullmatch(r"(?!(?:.*/)?(?:_archive|node_modules|vendor)/|docs/handoff/|work/|\.claude/(?:commands|skills)/|\.agents/)(?:(?:docs|ops)/.*|(?:.*/)?(?:README|CLAUDE|AGENTS))\.md", p) and not _in_working_dir(root/p) and not _dated(p))
+    _b = json.loads(_gd.read_text()).get("docs_budget") if (_has := os.path.lexists(_gd := root/".claude/governing-decisions.json")) and _gd.is_file() else None   # optional; over it is a finding, never a refusal
+    if (_ok := type(_b) is int and _b >= 0) and _n > _b: findings.append(f"I: {_n} canonical documents, OVER the docs_budget of {_b} in .claude/governing-decisions.json: consolidate them (Step 1: duplicate-consolidate, stale-archive) or raise it")
+    else: print(f"   (I: {_n} canonical documents" + (f", within the docs_budget of {_b})" if _ok else "; no .claude/governing-decisions.json, so no docs_budget and no declared decision to keep in one home)" if not _has else "; no docs_budget declared)" if _b is None else f"; its docs_budget {json.dumps(_b)[:40]} is not a whole number of documents, 0 or more, so it is not applied)"))
+    _r = subprocess.run([sys.executable, "-I", str(_dg), "--check"], cwd=root, capture_output=True, text=True, timeout=120) if _has and (_dg := root/".claude/skills/decision-guard/decision_guard.py").is_file() else None
+    if _has and (_r is None or _r.returncode not in (0, 1) or "decision-guard: " not in _r.stderr): findings.append("I: decision-guard NOT CHECKED: " + (f"exit {_r.returncode}, {_r.stderr.strip()[:300]}" if _r else ".claude/skills/decision-guard/decision_guard.py is absent; /distribute-defaults delivers it"))
+    if _r and _r.returncode in (1, 2): findings += [f"I: {l[:300]}" for l in _r.stdout.splitlines() if l and not l[0].isspace()]   # each finding's first line: <file>:<line>: <kind>: <decision>: <what>; on exit 2 too, for the files it could read
+except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError) as e: findings.append(f"I: NOT CHECKED, {type(e).__name__}: {e} {getattr(e, 'stderr', '') or ''}".strip()[:400])
 
 # The output is bounded, as H's is: at most CAP findings of one check are printed, then a count of
 # the rest. Run the block again with HYGIENE_ALL=1 in its environment to print every one; nothing is

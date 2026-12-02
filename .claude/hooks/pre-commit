@@ -240,7 +240,7 @@ done < <(git diff --cached --name-only -z --diff-filter=A "$BASE" 2>/dev/null)
 # outcome. This hook is the engine's: any change to it is reviewed in syndicate-playbooks-examples
 # and reaches a project only by distribution, which overwrites a copy that differs.
 # ---------------------------------------------------------------------------
-DISTRIBUTED_NAMES=" add-work central-sign-in check-aws consult-claude consult-codex decision-guard distribute-defaults docs-check generate-architecture generate-phases naming-conventions open-work operational-mail operations-check overlay-check progress-check public-addresses refs-check repo-hygiene server-report setup setup-workflow-only start-session syndicate-connect syndicate-request syndicate-refresh-remote unattended-check update-progress "
+DISTRIBUTED_NAMES=" add-work central-sign-in check-aws consult-claude consult-codex decision-guard distribute-defaults docs-check generate-architecture generate-phases impact-preview naming-conventions open-work operational-mail operations-check overlay-check progress-check public-addresses refs-check repo-hygiene server-report setup setup-workflow-only start-session syndicate-connect syndicate-request syndicate-refresh-remote syndicate-web-extension-scenario unattended-check update-progress "
 CENTRAL_NAMES=" access-integrate access-maintain databridge-terms "
 
 project_code() {
