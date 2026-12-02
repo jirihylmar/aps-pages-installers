@@ -26,8 +26,8 @@ Classify the invocation before doing anything:
 
 | Mode | Trigger | Required outcome |
 |---|---|---|
-| `TASK_BOUNDARY` | A task completed while the current request still authorizes further ready work | Verify and record the task, reconcile phase state, commit and push its recoverable files, announce one concise transition, then **continue immediately with the next ready task in the same turn** |
-| `SESSION_CLOSE` | The operator asked to stop/handoff; a declared approval checkpoint or genuine blocker requires a reply; context or safe authorized work is exhausted | Run the complete close procedure, including consolidation, knowledge delivery and Step 12 handoff, then yield |
+| `TASK_BOUNDARY` | A task completed while the current request still authorizes further ready work | Verify and record the task, reconcile phase state, commit and push its recoverable files, announce one concise transition, then **continue immediately with the next ready task in the same turn**; at a *Compact point* the helper accepted, end the turn with that transition instead (if its waiter gives up, the session waits for the operator) |
+| `SESSION_CLOSE` | The operator asked to stop/handoff; a declared approval checkpoint or genuine blocker requires a reply; safe authorized work is exhausted | Run the complete close procedure, including consolidation, knowledge delivery and Step 12 handoff, then yield |
 
 Completion, a green test run, a progress update, a commit, a push, or a changed `current_task` does
 not convert `TASK_BOUNDARY` into `SESSION_CLOSE`. A final-looking task summary is itself a yield: do
@@ -51,7 +51,10 @@ script) is this procedure in this mode, and in delegated work one executor recor
 one step you name as its recorder; every other lane, subagent or workflow step returns its result,
 evidence and changed paths and records nothing (`PROJECT_CHARTER.md` § 11, *Recording progress and
 documents*). *You* is the executor that delegated the work, and the recorder records every
-delegated task once the results are in.
+delegated task once the results are in. **Compact point** (main session only): at a logical work unit
+(a task finished, a lane merged, a phase closed) once the context hook has reported 400k or more since
+the last compaction, write the resume point as Step 5's dated entry atop session_notes.md, commit, push,
+run `~/.claude/hooks/compact-point.sh "<focus>"` and, if it accepts, end the turn in one line; else continue.
 
 The next ready task is an open task whose `depends_on` names no task that is still open;
 `/open-work` marks the others in the current phase's table as `waits on <id>`.
@@ -535,8 +538,8 @@ default you may not edit (§ 11.b). Otherwise: fix it, say you fixed it, move on
 being repeatedly noticed and never owned.
 
 **Bounds and skips** (the bound is the point — this must stay cheap enough to never be worth
-skipping): one file per session, roughly small-task effort. Skip ONLY when context is already
->60% at session close or the session is an emergency hotfix — record the skip + reason in
+skipping): one file per session, roughly small-task effort. Skip ONLY when the context hook has
+reported 800k at session close or the session is an emergency hotfix — record the skip + reason in
 session_notes. Two consecutive skips make the slice MANDATORY at the next session close. A skip
 whose only cause is a host-bound `partial` does not count toward the two: the mandate must be one
 every host this command is distributed to can meet.
@@ -1841,9 +1844,6 @@ Total: 8/20 tasks complete (40%)
 
 "Pushed to origin" means the commits reached the shared origin and other machines can now FF-pull them. The pushes above updated origin only — no CI ran, nothing was built, and no live system changed. A build/deploy is a SEPARATE step, claimed only if you ran it and verified it (state it explicitly, or say "no build/deploy was run").
 
-### Next Task
-- Task 2.4: [name] (repo: [repo])
-
 ### Action Required (only if something could not be published, or a deploy is expected)
 - Diverged repos: resolve per /start-session § 0a (runs on ANY host), then re-push. (Your commit is safe locally.)
 - Offline / local-only repos: re-push when origin is reachable / after adding an origin.
@@ -1851,6 +1851,10 @@ Total: 8/20 tasks complete (40%)
 - Spooled extractions: the ingest POST failed (endpoint down, token rejected, offline); files are safe in `~/.syndicate-knowledge-spool/` and go out on the next run of § 11.0 that resolves `ingest`, which is the only thing that drains them. Nothing is lost — but nothing is curated either until they land.
 - Spooled **because this host has no route at all** (`route=spool`, no valid `ingest.json`; a checkout of the inbox is not a route): that is a **setup gap, not an outage** — it will not clear by waiting, and every future session adds to the pile. Say so, and give the fix: `bash .claude/skills/syndicate-connect/connect.sh --url <ingest url>` (per machine, once; the operator runs it with their URL, in their own terminal, from the project's root and outside the session, where it prompts for the per-host token without echo — PROJECT_CHARTER.md § 8, *Git contains the recoverable system*).
 - (If every repo shows pushed / nothing-to-push, the spool is empty, and no deploy is pending: no action required.)
+
+### Next Task
+- Task 2.4: [name] (repo: [repo])
+/compact <focus: the next task and what to keep>      ← the report's last line, always, ready for the operator
 ```
 
 ---

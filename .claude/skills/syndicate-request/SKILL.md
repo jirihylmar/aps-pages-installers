@@ -203,9 +203,8 @@ reaches it only through this mailbox. The operator ruled what it does on 2026-10
 - **It follows each answer to its sender** once the request is closed: by reply to a peer message,
   and for a mailbox request by its close outcome, which the sender reads, with a fuller note as
   closing says where one is needed (an estate notice from the engine, or a word to the operator).
-- **It stays open past the context budget.** Where `/start-session` says to run `/update-progress`
-  and end the session above 80% of the context, a support session runs `/update-progress` and
-  carries on through compaction, so its address and its check stay in place (the operator,
+- **It stays open through compaction.** A support session runs `/update-progress` at its work units
+  and carries on through compaction, so its address and its check stay in place (the operator,
   2026-10-30). After a compaction it re-reads this sub-part and checks its cron with `CronList`.
 - **Its name is the operator's label.** Never write it, or any part of it, in a file: the labels had
   changed three times by 2026-10-30. Take a live session from `ListAgents` as the support session

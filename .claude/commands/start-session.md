@@ -1994,26 +1994,13 @@ earlier task, a peer's finding), re-run the check behind that premise where you 
 above all before a deletion or other irreversible step, and record the result in the task's
 `notes` (`PROJECT_CHARTER.md` § 10, *Verify reality*).
 
-### 7. Check Context Budget
+### 7. Context: Compact at Work Units
 
-Estimate how much of your context is used. The exact percentage is the operator's to read:
-`/context` is a command of the operator's terminal, and no executor tool can run it. If the harness
-shows you a context or token figure, use it; otherwise judge from what this session has read and
-done, and say in the Step 9 report that the figure is an estimate.
-- **<40%**: Start any task
-- **40-60%**: Small/medium tasks only
-- **60-80%**: Finish current, then wrap up
-- **>80%**: Start no new work — run `/update-progress` and end the session
-
-> **`/update-progress` commits and FF-pushes (its Step 10); ending without it strands the session's
-> work on one disk.** This row used to read *"Only update progress.json, end session"* — naming the
-> **file**, not the command, and leading with *Only*. Read literally that is an instruction to end a
-> context-starved session **without publishing**, and it contradicted this same file's § Context
-> Management, which at a *lower* threshold (>60%) says to commit and push all repos. The two rows
-> were reachable together and instructed opposite things, and the unsafe one governed the case where
-> there is least context left to notice. Found by the `/update-progress` Step 2b consolidation slice
-> on 2026-08-26, grounding the engine's own `docs/future-ideas.md` (a file a project need not keep) — which had flagged the contradiction on
-> 2026-07-14 and marked it *"worth fixing independently"*; nothing owned it, so it survived six weeks.
+The session never ends on its own estimate of its context. Where the estate's hooks are installed, a
+hook tells it its context size as it grows (400k, 600k, 800k of the 1M window), and after a compaction
+it is pointed back to `current_task` and the newest session note. At each logical work unit, as
+`/update-progress`'s *Compact point* defines one, `/update-progress` records the work and its compact
+point compacts the session with the helper where it runs; elsewhere automatic compaction carries it.
 
 ### 8. Check Git Repo Status
 
@@ -2075,10 +2062,6 @@ Update `git_repos` status in progress.json:
 - Last completed: Task X.Y - [name]
 - Verification: [PASSED/FAILED/not checked (no AWS connection on this host)]
 
-### Context Budget
-- Usage: XX% as the harness shows it, or estimated: one of <40% / 40-60% / 60-80% / >80% (Step 7's bands; say it is an estimate)
-- Recommended scope: Step 7's row for that band [any task / small or medium tasks only / finish current, then wrap up / no new work: run /update-progress]
-
 ### Current Task
 - Phase: X - [Phase Name]
 - Task: X.Y - [Task Name]
@@ -2095,20 +2078,6 @@ Update `git_repos` status in progress.json:
 
 ### Ready to proceed with Task X.Y
 ```
-
----
-
-## Context Management (CRITICAL)
-
-You MUST monitor context:
-
-1. **Estimate context used** as Step 7 says (a figure the harness shows you, else your own
-   estimate; the exact percentage is the operator's to read)
-2. **If context is low** (>60%), immediately:
-   - Run `/update-progress`
-   - Update `session_notes.md` with full context
-   - Commit and push all repos
-   - Tell user: "Context limit approaching. Progress saved."
 
 ---
 
