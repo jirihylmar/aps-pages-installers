@@ -17,8 +17,9 @@
 # Where the commit's tree holds .claude/governing-decisions.json, it REFUSES a commit whose
 # staged text the decision-guard skill finds contradicting the operator's governing decisions,
 # or that decision-guard could not check; it also REFUSES a commit that removes that file.
-# Last, on a commit it lets through, it PRINTS, never refuses, the skills, documents and tests that
-# cite a file the commit changes and are not in it (impact-preview at commit; its section at the end).
+# Last, on a commit it lets through, it PRINTS, never refuses, the answer of the project's own
+# .claude/impact, or else how many skills, documents and tests cite a file the commit changes and are
+# not in it, the five nearest named (impact-preview at commit; its section at the end).
 #
 # CANONICAL: edit ONLY at _project-template/.claude/hooks/pre-commit in
 # syndicate-playbooks-examples, then run /distribute-defaults. Do NOT hand-edit
@@ -794,19 +795,56 @@ fi
 # A commit is the one moment every executor passes through, main session or helper, so the footprint
 # is printed here, for every project the guard reaches (engine phase 253).
 #
-# What it prints: where .claude/skills/impact-preview/impact_preview.py exists, it runs it as
+# A project's own command comes first. Where .claude/impact at the top of the work tree is an
+# executable regular file (a symbolic link is not one), the step runs it from the top, with every path
+# this commit changes on its stdin, one per line, as `git diff --cached --name-only --no-renames` gives
+# it against HEAD: the record and the entry documents and a deletion included, a name holding a
+# newline, a tab, a quote or a backslash quoted as git quotes it, an accented one as it is. It is
+# bounded by PRE_COMMIT_IMPACT_TIMEOUT as the default is, in a process group of its own that is killed
+# at the bound, with the guard's environment (so under `git commit -- <path>` git's temporary index is
+# the one it reads), and what it prints on stderr is not shown. When it exits 0 having printed a
+# non-blank line, its answer replaces the default:
+#   impact-preview at commit (advisory): the project's own .claude/impact:
+#   <up to 12 of its non-blank lines, each cut at 200 characters, a character that does not print as ?>
+#   (+N more lines)                                  (only when it printed more than 12)
+# Otherwise one line says why, and the default follows with a bound of its own:
+#   impact-preview at commit (advisory): the project's .claude/impact <why>; the default instead
+# where <why> is "exited N", "was ended at the bound" or "printed nothing" (rarer: "was ended by
+# signal N", "did not start (<reason>)", "was not run: git could not list the staged paths"). This is
+# the project's own code in its own repository, run as its own commit checks in pre-commit.d are, and
+# like them never written by the distribution; a .claude/impact that is not executable is passed over
+# in silence, because this step only prints. Decided 2026-12-03 on cad-designer's request
+# 20261203T103243Z (engine task 253.8): a project that knows what moves together says it better than
+# a count of citations.
+#
+# The default, where .claude/skills/impact-preview/impact_preview.py exists: it runs it as
 # `python3 -I <it> --staged --json` on what this commit records (git's temporary index too, under
-# `git commit -- <path>`), and lists the skills, documents and tests that cite a changed path, by its
-# path or its distinctive name, and are not themselves in this commit:
-#   impact-preview at commit (advisory): these cite a file this commit changes and are not in it:
-#     - <citing path> cites <changed path>      (up to 12 lines, the least-cited changed path first)
-#   (+N more)
-# Nothing is printed when there are none, or when the tool is not there. A test listed only because
-# its name follows the file's, and a skill listed only because the file sits in its folder, do not
-# cite it and are left out. When the tool fails, or runs past PRE_COMMIT_IMPACT_TIMEOUT seconds
-# (default 20, at most 3600; its process group is then killed), one line says so:
+# `git commit -- <path>`), takes the skills, documents and tests that cite a changed path, by its path
+# or its distinctive name, and are not themselves in this commit, and prints how many and the nearest:
+#   impact-preview at commit (advisory): N files cite what this commit changes and are not in it
+#     (documents D, tests T, skills S):          (one line; only the kinds present, in that order)
+#     - <citing path> cites <changed path>       (at most 5 lines, each citing file once)
+#   full list: python3 .claude/skills/impact-preview/impact_preview.py --diff HEAD~1   (when N > 5)
+# One file is "1 file cites ... and is not in it". "skills" counts the commands too. The nearest
+# first: the citing file sharing the most leading folders with the changed path it cites, then the
+# least-cited changed path, then by path; a file that cites several changed paths is named once, at
+# the first of them in that order. The full-list line names `--diff HEAD~1`, not `--staged`: by the
+# time the line is read the commit is made, the index is the commit and `--staged` lists nothing
+# (measured 2026-12-03); `--diff HEAD~1` lists every file citing what the commit changed, with
+# whatever the working tree changes beside it, and those in the commit too.
+# Why short: the first form listed up to 12 citing files and "(+N more)", and on a much-cited file
+# that was a census, not a pointer: cad-designer's first commit with it listed 12 and "(+117 more)",
+# and an engine commit of scripts/distribute-defaults-all.sh 12 and "(+29 more)" (2026-12-03). The
+# count by kind says how far the change reaches, and the nearest are the likeliest to move with it.
+#
+# Nothing is printed when no file cites a changed path, or when neither the tool nor .claude/impact
+# is there; where only the tool is missing, a failing .claude/impact's line is the last one. A test
+# listed only because its name follows the file's, and a skill listed only because the file sits in
+# its folder, do not cite it and are left out. When the tool fails, or runs past
+# PRE_COMMIT_IMPACT_TIMEOUT seconds (default 20, at most 3600; its process group is then killed), one
+# line says so:
 #   impact-preview at commit (advisory): not run: <reason>
-# Under `git commit --amend` it compares with the commit being amended, so a file that commit
+# Under `git commit --amend` both compare with the commit being amended, so a file that commit
 # already changed can be named.
 #
 # A file that holds the changed path's name but not its path cites it only when, of the tracked
@@ -820,40 +858,52 @@ fi
 # kept.
 #
 # The project's record and its entry documents, progress.json, session_notes.md, CLAUDE.md, AGENTS.md
-# and README.md at the top, are left out as changed paths (the same names in a folder are not): every
-# task boundary writes the record, and what names it names the record, not what a commit writes into
-# it; what names an entry document is mostly a pointer to it ("see CLAUDE.md"), and its bare name is
-# also every folder's README.md and CLAUDE.md. Measured 2026-12-03: 28 of the engine's last 40 commits
-# staged progress.json, which about 140 of its files name; in eight local projects 2 to 147 of their
-# own files name it (CLAUDE.md and AGENTS.md at the least); in syndicate-remote 80 of the 171 lines
-# printed over 30 commits were "X cites CLAUDE.md" or "X cites README.md". Without this the block
-# would open every bookkeeping commit with lines that ask nothing.
+# and README.md at the top, are left out of the default as changed paths (the same names in a folder
+# are not): every task boundary writes the record, and what names it names the record, not what a
+# commit writes into it; what names an entry document is mostly a pointer to it ("see CLAUDE.md"), and
+# its bare name is also every folder's README.md and CLAUDE.md. Measured 2026-12-03: 28 of the engine's
+# last 40 commits staged progress.json, which about 140 of its files name; in eight local projects 2 to
+# 147 of their own files name it (CLAUDE.md and AGENTS.md at the least); in syndicate-remote 80 of the
+# 171 lines printed over 30 commits were "X cites CLAUDE.md" or "X cites README.md". Without this the
+# block would open every bookkeeping commit with lines that ask nothing.
 #
 # The program is a quoted heredoc, never a bash single-quoted string: there, one apostrophe added to
 # it, even in a comment, made the whole guard a syntax error that refused every commit (review,
 # 2026-12-03).
 #
-# Cost: the tool's own time, one python3 start and one `git ls-files`, and never more than the bound.
-# Measured 2026-12-03 with the guard run by hand on a staged change: on the engine (936 tracked files)
-# the step added 0.3 s to a commit of 1 or 3 files and 0.5 s to one of 30; on a synthetic repository
-# of 20,005 files it added 0.2 s to a commit of 3 files and 0.7 s to one of 100, and a commit of 3,000
-# files ran into the 20 s bound, printed the not-run line and went ahead. The `git ls-files` of the
-# name rule, with the map of names built from it, took 3 ms on the engine (948 files) and 20 ms on a
-# synthetic repository of 20,000.
+# Cost: the tool's own time, one python3 start and one `git ls-files`, and never more than the bound;
+# with a .claude/impact, its own time and one `git diff` instead, within the bound, and when it runs
+# out of time or fails the default's on top, so the step can take twice the bound. Measured 2026-12-03
+# with the guard run by hand on a staged change: on the engine (936 tracked files) the step added 0.3 s
+# to a commit of 1 or 3 files and 0.5 s to one of 30; on a synthetic repository of 20,005 files it
+# added 0.2 s to a commit of 3 files and 0.7 s to one of 100, and a commit of 3,000 files ran into the
+# 20 s bound, printed the not-run line and went ahead. The `git ls-files` of the name rule, with the map
+# of names built from it, took 3 ms on the engine (948 files) and 20 ms on a synthetic repository of
+# 20,000.
 # ---------------------------------------------------------------------------
 IMPACT_PREVIEW=".claude/skills/impact-preview/impact_preview.py"
-if [ -f "$IMPACT_PREVIEW" ]; then
+IMPACT_OWN=".claude/impact"
+if [ -f "$IMPACT_PREVIEW" ] || [ -f "$IMPACT_OWN" ]; then
   ip_limit="${PRE_COMMIT_IMPACT_TIMEOUT:-20}"
   case "$ip_limit" in ''|*[!0-9]*|0) ip_limit=20 ;; esac
   if command -v python3 >/dev/null 2>&1; then
-    python3 -I - "$IMPACT_PREVIEW" "$ip_limit" >&2 2>/dev/null <<'IMPACT_PY'
-import json, os, signal, subprocess, sys, time
+    python3 -I - "$IMPACT_PREVIEW" "$ip_limit" "$BASE" >&2 2>/dev/null <<'IMPACT_PY'
+import json, os, signal, stat, subprocess, sys, time
 HEAD = "impact-preview at commit (advisory):"
 RECORD = ("progress.json", "session_notes.md", "CLAUDE.md", "AGENTS.md", "README.md")
-CAP = 12
+CAP = 5
+KINDS = ("documents", "tests", "skills")
+FULL = "full list: python3 .claude/skills/impact-preview/impact_preview.py --diff HEAD~1"
+OWN = ".claude/impact"
+OWN_LINES = 12
+OWN_CUT = 200
 
 def shown(p):
     return p if p.isprintable() else ascii(p)[1:-1]
+
+def plain(line):
+    """A line of the project's answer as shown: a tab as a space, another character that does not print as ?."""
+    return "".join(c if c.isprintable() else " " if c == "\t" else "?" for c in line)
 
 def unit(p):
     """(name, unit): a skill, its .agents adapter and a command of one name are one unit; a file is its own."""
@@ -904,37 +954,89 @@ def not_run(why):
     print("%s not run: %s" % (HEAD, shown(" ".join(str(why).split()) or "no reason given")))
     sys.exit(0)
 
-def main():
-    tool, limit = sys.argv[1], min(int(sys.argv[2]), 3600) or 20
-    start = time.monotonic()
+def bounded(argv, data, limit):
+    """(exit, stdout, stderr) of argv run in a process group of its own, data on its stdin (None: none);
+    None when it ran past limit seconds. OSError when it cannot start."""
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL if data is None else subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     try:
-        p = subprocess.Popen([sys.executable, "-I", tool, "--staged", "--json"], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-    except OSError as exc:
-        not_run(exc)
-    try:
-        out, err = p.communicate(timeout=limit)
+        out, err = p.communicate(data, timeout=limit)
     except BaseException as exc:
-        # The tool runs in a process group of its own, so its git calls end with it.
+        # It runs in a process group of its own, so what it started (the tool's git calls) ends with it.
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except OSError:
             pass
         p.communicate()
         if isinstance(exc, subprocess.TimeoutExpired):
-            not_run("it did not finish within %d s (PRE_COMMIT_IMPACT_TIMEOUT)" % limit)
+            return None
         if isinstance(exc, KeyboardInterrupt):
             sys.exit(0)
         raise
+    return p.returncode, out, err
+
+def own_answer(limit, base):
+    """True when the project's own .claude/impact answered; when it did not, one line says why."""
+    try:
+        st = os.lstat(OWN)
+    except OSError:
+        return False
+    if not stat.S_ISREG(st.st_mode) or not os.access(OWN, os.X_OK):
+        return False
+    start = time.monotonic()
+    try:
+        ls = bounded(["git", "-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--no-renames",
+                      base, "--"], None, limit)
+    except OSError:
+        ls = None
+    if ls is None or ls[0] != 0:
+        why = "was not run: git could not list the staged paths"
+    else:
+        left = limit - (time.monotonic() - start)
+        try:
+            res = bounded([os.path.join(os.getcwd(), OWN)], ls[1], left) if left > 0 else None
+            why = None
+        except OSError as exc:
+            res, why = None, "did not start (%s)" % (exc.strerror or exc)
+        if why:
+            pass
+        elif res is None:
+            why = "was ended at the bound"
+        elif res[0] < 0:
+            why = "was ended by signal %d" % -res[0]
+        elif res[0] != 0:
+            why = "exited %d" % res[0]
+        else:
+            lines = [x.rstrip() for x in res[1].decode("utf-8", "replace").splitlines() if x.strip()]
+            if lines:
+                print("%s the project's own %s:" % (HEAD, OWN))
+                for x in lines[:OWN_LINES]:
+                    print(plain(x[:OWN_CUT]))
+                if len(lines) > OWN_LINES:
+                    print("(+%d more lines)" % (len(lines) - OWN_LINES))
+                return True
+            why = "printed nothing"
+    print("%s the project's %s %s; the default instead" % (HEAD, OWN, why))
+    return False
+
+def default(tool, limit):
+    start = time.monotonic()
+    try:
+        res = bounded([sys.executable, "-I", tool, "--staged", "--json"], None, limit)
+    except OSError as exc:
+        not_run(exc)
+    if res is None:
+        not_run("it did not finish within %d s (PRE_COMMIT_IMPACT_TIMEOUT)" % limit)
+    rc, out, err = res
     try:
         d = json.loads(out.decode("utf-8", "replace"))
     except ValueError:
         d = None
     if not isinstance(d, dict):
         d = {}
-    if p.returncode != 0:
-        if p.returncode < 0:
-            not_run("it was killed by signal %d" % -p.returncode)
+    if rc != 0:
+        if rc < 0:
+            not_run("it was killed by signal %d" % -rc)
         unread = [x for x in d.get("not_read") or [] if isinstance(x, dict)]
         if d.get("error"):
             why = d["error"]
@@ -944,13 +1046,13 @@ def main():
         else:
             lines = [x for x in err.decode("utf-8", "replace").splitlines() if x.strip()]
             why = lines[-1] if lines else "no message"
-        not_run("exit %d, %s" % (p.returncode, why))
+        not_run("exit %d, %s" % (rc, why))
     changed = d.get("changed")
     if not isinstance(changed, list):
         not_run("exit 0 without the JSON it gives")
     in_commit = set(r.get("path") for r in changed if isinstance(r, dict))
     units = tracked_units(limit - (time.monotonic() - start))
-    cites = {}
+    cites, kind = {}, {}
     for r in changed:
         if not isinstance(r, dict) or r.get("status") in ("directory", "name"):
             continue
@@ -964,14 +1066,30 @@ def main():
                 f, by = it.get("path"), it.get("by") or []
                 if isinstance(f, str) and f not in in_commit and ("path" in by or ("name" in by and by_name_cites(units, f, cp))):
                     cites.setdefault(cp, set()).add(f)
-    pairs = [(f, cp) for cp in sorted(cites, key=lambda c: (len(cites[c]), c)) for f in sorted(cites[cp])]
-    if not pairs:
+                    kind.setdefault(f, key)
+    pairs = sorted(((f, cp) for cp in cites for f in cites[cp]),
+                   key=lambda fc: (-near(fc[0], fc[1]), len(cites[fc[1]]), fc[1], fc[0]))
+    nearest = {}
+    for f, cp in pairs:
+        nearest.setdefault(f, cp)
+    if not nearest:
         return
-    print(HEAD + " these cite a file this commit changes and are not in it:")
-    for f, cp in pairs[:CAP]:
+    n = len(nearest)
+    counts = ", ".join("%s %d" % (k, c) for k, c in
+                       ((k, sum(1 for f in nearest if kind[f] == k)) for k in KINDS) if c)
+    print("%s %d %s what this commit changes and %s not in it (%s):"
+          % (HEAD, n, "file cites" if n == 1 else "files cite", "is" if n == 1 else "are", counts))
+    for f, cp in list(nearest.items())[:CAP]:
         print("  - %s cites %s" % (shown(f), shown(cp)))
-    if len(pairs) > CAP:
-        print("(+%d more)" % (len(pairs) - CAP))
+    if n > CAP:
+        print(FULL)
+
+def main():
+    tool, limit, base = sys.argv[1], min(int(sys.argv[2]), 3600) or 20, sys.argv[3]
+    if own_answer(limit, base):
+        return
+    if os.path.isfile(tool):
+        default(tool, limit)
 
 try:
     main()

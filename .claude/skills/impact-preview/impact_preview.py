@@ -16,7 +16,7 @@ USAGE
   impact_preview.py --staged        what the index changes against HEAD, read from the index
   impact_preview.py --diff <base>   what the working tree changes against the commit <base>
   options: --json (one JSON object), -C <dir> (run in another checkout), --cap N (default 20),
-           --folder-cap N (default 8)
+           --folder-cap N (default 8), --checker-top <dir> (decision-guard from <dir>, below)
 
 ARGUMENTS. A path is resolved against the directory the tool runs in (-C, symbolic links resolved).
   A DIRECTORY stands for itself and for the tracked files under it: the directory is searched as a
@@ -100,7 +100,16 @@ WHAT IT LISTS, for each changed path (a rename is a deletion and an addition: bo
   from the copy the commit guard runs (.claude/skills/decision-guard/decision_guard.py), compiled in
   memory so no bytecode is written. A declaration it rejects, or a checker that is missing or does
   not load, is one note, because the commit guard then refuses every commit; no decision row is
-  listed then.
+  listed then. With --checker-top <dir> the copy loaded is <dir>'s, never the checkout's: the
+  estate's session hooks preview a manager's member that way (-C <member> --checker-top <manager>),
+  so that no file of the member runs; this is then the one program the tool loads, and git the only
+  one it starts in the checkout. git then runs none of the programs the checkout's configuration
+  names either: core.fsmonitor false and core.hooksPath /dev/null, and every filter driver any
+  configuration git reads there defines (git config --get-regexp ^filter., which runs nothing) with
+  no process program, clean and smudge cat and not required, so git reads each file as it is; all as
+  configuration of the command line's scope (GIT_CONFIG_COUNT), which wins over the checkout's own,
+  and no GIT_DIR or the like inherited. Without it git ls-files runs a configured fsmonitor program
+  and --diff a filter's clean program on a changed file (git 2.43, 2026-12-03).
   A file NAMES a path when it holds the path itself, or the path's name when that name is
   distinctive. The name is the file name without its extension (a directory's whole name), and a
   skill's SKILL.md is called by its skill's directory name. Distinctive: five characters or more,
@@ -261,11 +270,19 @@ class CannotRun(Exception):
 
 
 # --- git ----------------------------------------------------------------------------------------
+# Over another repository (--checker-top), git runs none of the programs its configuration names, and
+# never where an inherited GIT_DIR or the like would point it.
+FOREIGN_KEYS = (("core.fsmonitor", "false"), ("core.hooksPath", "/dev/null"))
+GIT_PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+             "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+FILTER_KEY = re.compile(r"^filter\.(.+)\.(?:clean|smudge|process|required)$", re.S)
+
+
 class Git(object):
-    def __init__(self, cwd):
+    def __init__(self, cwd, env=None):
         self.cwd = cwd
-        self.env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0",
-                        GIT_NO_LAZY_FETCH="1")
+        self.env = env if env is not None else dict(os.environ, GIT_OPTIONAL_LOCKS="0",
+                                                    GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
 
     def run(self, args, data=None, ok=(0,)):
         try:
@@ -291,10 +308,49 @@ def decode(raw):
     return raw.decode("utf-8", "surrogateescape")
 
 
-def locate(cwd):
+def config_env(env, keys):
+    """env with keys [(name, value)] added as configuration of the command line's scope, after any
+    GIT_CONFIG_COUNT the environment already carries."""
+    env = dict(env)
+    try:
+        n = max(int(env.get("GIT_CONFIG_COUNT") or 0), 0)
+    except ValueError:
+        n = 0
+    for i, (k, v) in enumerate(keys, n):
+        env["GIT_CONFIG_KEY_%d" % i], env["GIT_CONFIG_VALUE_%d" % i] = k, v
+    env["GIT_CONFIG_COUNT"] = str(n + len(keys))
+    return env
+
+
+def foreign_env(top=None):
+    """The environment of git over another repository's checkout (--checker-top): FOREIGN_KEYS and no
+    GIT_DIR or the like inherited; given its top, also every filter driver the configuration git reads
+    there defines, without its programs (no process, clean and smudge cat, not required). Reading the
+    configuration runs nothing."""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_PLACE}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
+    keys = list(FOREIGN_KEYS)
+    if top is None:
+        return config_env(env, keys)
+    out, rc = Git(top, config_env(env, keys)).run(
+        ["config", "-z", "--name-only", "--get-regexp", r"^filter\."], ok=(0, 1))
+    drivers = []
+    for name in split_z(out) if rc == 0 else []:
+        m = FILTER_KEY.match(name)
+        if m and m.group(1) not in drivers:
+            drivers.append(m.group(1))
+    for drv in drivers:
+        keys += [("filter.%s.process" % drv, ""), ("filter.%s.clean" % drv, "cat"),
+                 ("filter.%s.smudge" % drv, "cat"), ("filter.%s.required" % drv, "false")]
+    return config_env(env, keys)
+
+
+def locate(cwd, foreign=False):
+    """The Git of cwd's work tree; foreign (--checker-top): in foreign_env, so that git runs none of
+    the programs that repository's configuration names."""
     if not os.path.isdir(cwd):
         raise CannotRun("no such directory: %s" % cwd)
-    git = Git(cwd)
+    git = Git(cwd, foreign_env() if foreign else None)
     try:
         inside, _ = git.text(["rev-parse", "--is-inside-work-tree"])
     except CannotRun:
@@ -302,7 +358,7 @@ def locate(cwd):
     if inside != "true":
         raise CannotRun("not a git work tree: %s" % os.path.abspath(cwd))
     top, _ = git.text(["rev-parse", "--show-toplevel"])
-    return Git(top)
+    return Git(top, foreign_env(top) if foreign else None)
 
 
 def split_z(raw):
@@ -1148,7 +1204,7 @@ def changed_paths(git, tree, args, cwd):
 
 
 def preview(args, cwd):
-    git = locate(cwd)
+    git = locate(cwd, foreign=bool(args.checker_top))
     tree = Tree(git, args.staged)
     changed, source = changed_paths(git, tree, args, cwd)
 
@@ -1171,7 +1227,7 @@ def preview(args, cwd):
     texts = {p: Text(files[p]) for p in skills + docs + tests if p in files}
     readers = Readers(tests, texts)
     reg = registry(tree, files)
-    decl = decisions(tree, files, git.cwd)
+    decl = decisions(tree, files, os.path.realpath(args.checker_top) if args.checker_top else git.cwd)
     entry_rows = {e: operate_rows(decode(files[e])) for e in ENTRY_DOCS if e in files}
 
     out = []
@@ -1366,6 +1422,9 @@ def main(argv=None):
                     help="how many unnamed paths, and paths of a check, to list (default 20)")
     ap.add_argument("--folder-cap", type=int, default=FOLDER_CAP,
                     help="how many suites that read a path's folder to list (default 8)")
+    ap.add_argument("--checker-top", metavar="DIR",
+                    help="load decision-guard from DIR's copy, never from the checkout read (a run over "
+                         "another repository then runs none of its files)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):

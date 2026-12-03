@@ -14,7 +14,8 @@ python3 .claude/skills/decision-guard/decision_guard.py --check           # the 
 python3 .claude/skills/decision-guard/decision_guard.py --check --staged  # what the commit records
 ```
 
-Exit `0` nothing contradicts (and no output when the project declares nothing), `1` findings, `2`
-NOT CHECKED, never read as clean. Each refusal names the file and line, the decision, the home to
-read and how the operator's new words supersede the decision in the same commit. Do not reproduce
+Exit `0` nothing contradicts (`--check` prints nothing when the project declares nothing; `--list`
+says it declares none), `1` findings, `2` NOT CHECKED, never read as clean. Each refusal names the
+file (and the line where there is one), the decision and the home to read; a contradiction or a copy
+also says how the operator's new words supersede the decision in the same commit. Do not reproduce
 or weaken the checks in Codex prose; this adapter and Claude run the same executable checker.

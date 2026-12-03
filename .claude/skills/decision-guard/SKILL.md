@@ -1,6 +1,6 @@
 ---
 name: decision-guard
-description: List this project's governing decisions and refuse live text that contradicts them - the operator's decisions declared in .claude/governing-decisions.json, each with one home per language, the wording it replaced, planted sentences that prove the refusal, what in the code enforces it and the dated mistake that broke it. Invoke at session start to list the decisions and what broke each one; before committing text that touches a decided subject; when the commit guard refuses with a decision-guard finding; and when the operator gives or restates a decision, to record it in the declaration in the same commit. A project with no .claude/governing-decisions.json is not affected - the checker prints nothing and exits 0.
+description: List this project's governing decisions and refuse live text that contradicts them - the operator's decisions declared in .claude/governing-decisions.json, each with one home per language, the wording it replaced, planted sentences that prove the refusal, what in the code enforces it and the dated mistake that broke it. Invoke at session start to list the decisions and what broke each one; before committing text that touches a decided subject; when the commit guard refuses with a decision-guard finding; and when the operator gives or restates a decision, to record it in the declaration in the same commit. A project with no .claude/governing-decisions.json is not affected - --check prints nothing and exits 0 (--list says it declares none).
 ---
 
 # decision-guard
@@ -32,7 +32,8 @@ python3 .claude/skills/decision-guard/decision_guard.py --self-test       # the 
 python3 .claude/skills/decision-guard/decision_guard.py --json -C <dir>   # one JSON object, another checkout
 ```
 
-Each finding is a block: a first line `<file>:<line>: <kind>: <decision id>: <what>`, then the
+Each finding is a block: a first line `<file>[:<line>]: <kind>: <decision id>: <what>` (no line for
+a pointer finding or a home whose file or heading is missing), then the
 homes to read, what to do, and for a contradiction or a copy how to change the decision instead.
 Findings are sorted, so two runs over the same tree print the same bytes. A summary goes to stderr.
 `--json` gives `findings` (each with `kind`, `path`, `line`, `decision`, `message`, `read`, `fix`
@@ -42,7 +43,7 @@ declaration it still prints one object, with `declared` false.
 
 | Exit | Meaning |
 |---|---|
-| `0` | Nothing contradicts. Also when the project has no declaration: nothing is printed then. |
+| `0` | Nothing contradicts. Also when the project has no declaration: `--check` prints nothing then (with `--json`, its one object), and `--list` one line saying it declares none. |
 | `1` | A contradiction, a copy, a pointer, home, live-glob or `enforced_by` problem, or a failed self-test. |
 | `2` | **NOT CHECKED**: the declaration is not valid JSON, not version 1, or a field is missing or wrong (each problem on its own line); the declaration is a symbolic link; not a git work tree; git failed; a file it read could not be read or is not UTF-8 text; a defect in the checker. The findings for the rest are still printed. **Never read as clean**: the commit guard refuses on it. |
 
@@ -141,7 +142,8 @@ starts.
 - **A home's section** runs from its heading line to the next heading of the same or a higher level,
   headings inside fenced code not counted. Only `#` headings are read.
 - **Text is UTF-8.** A file it reads that is in another encoding (cp1250, UTF-16 as Windows
-  PowerShell 5 writes it) is **NOT CHECKED**, with its line and byte: save it as UTF-8. A live file
+  PowerShell 5 writes it) is **NOT CHECKED**, with its line and byte where it has them (UTF-16 has
+none): save it as UTF-8. A live file
   holding a NUL byte is binary: it is not read, not counted as checked, and named in the summary,
   which the commit guard prints as a note.
 
@@ -212,7 +214,8 @@ Every refusal says this, with the decision's id. Never change a decision to get 
 - **It does not understand a paraphrase.** Only the declared phrases are refused. Plant the old
   wording you meet as an `old` sentence and add its phrase to `refused`.
 - **It never writes a file.** It reads the declaration and git.
-- **A project without a declaration is not affected**: no output, exit `0`.
+- **A project without a declaration is not affected**: `--check` prints nothing and exits `0`; `--list`
+  says it declares none.
 
 ## Related skills
 

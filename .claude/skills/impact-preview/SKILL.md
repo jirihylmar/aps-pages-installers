@@ -30,6 +30,7 @@ installed they show its answer at a work request; run it by hand the same way:
 ```bash
 python3 -I .claude/skills/impact-preview/router.py --goal "the request, in plain words"
 python3 -I .claude/skills/impact-preview/router.py --json --goal-file -   # the request on stdin
+python3 -I .claude/skills/impact-preview/router.py --members             # where the members are on this host
 ```
 
 Its block starts `router, request (<where the answer came from>; advisory): existing parts to build
@@ -42,12 +43,17 @@ on` and gives two lists, each under its heading and left out when it holds nothi
 
 Each part is a line `- <path> (<the request's words it holds>)`. Then `decisions it may touch: <id>
 -> <home>` when there are any, and last the `impact_preview.py` line to run before changing a file.
+When a listed part is a member's file (below), that line also names the run for a member's file,
+`-C <its checkout> --checker-top . <its path there>`: run here on a member's path, `impact_preview.py`
+finds nothing, which reads as an all-clear, and run in the member it would start the member's own
+decision-guard; with `--checker-top` this project's tool reads the member and runs nothing of it.
 It holds at most 1600 characters. When nothing matches it prints nothing. `-C <dir>` runs in another
 checkout, and `--json` gives `tool`, `exit`, `source` (`project`, `overlap` or `none`), `router`,
 `parts` (`path`, `words`, `score`, `kind`: `tool` or `file`, the tools first), `decisions` (`id`,
-`home`) and `text`. Exit `0` whenever it answered, `2` when it cannot run (not a git work tree, bad
-arguments, a request file it cannot read). A reader that goes away before the answer is not an
-error.
+`home`), `members` (as `--members` gives them, below, each with `files`: how many of its tracked
+files were read) and `text`. Exit `0` whenever it answered, `2` when it cannot run (not a git work
+tree, bad arguments, a request file it cannot read). A reader that goes away before the answer is
+not an error.
 
 Where the answer comes from:
 
@@ -62,21 +68,24 @@ Where the answer comes from:
   block's second line says `the project's router failed: <why>; word overlap instead`. What it
   printed on stderr is never in the block, since it can hold the request: its last line goes to
   `router.py`'s own stderr.
-- **Word overlap** otherwise. The documents are the tracked files, without symbolic links, binary
+- **Word overlap** otherwise. The documents are the tracked files, this project's and its members'
+  (below), without symbolic links, binary
   files (a NUL in the first 4 KB), files over 512 KB, anything under `_archive/`, `archive/`,
   `docs/handoff/`, `node_modules/` or `vendor/`, the workflow's own record at the project's top
   (`session_notes.md`, `progress.json`, `IMPLEMENTATION_PLAN.md`, `consult_notes.md`), a Codex
   adapter `.agents/skills/<name>/SKILL.md` whose `.claude/skills/<name>/SKILL.md` or
   `.claude/commands/<name>.md` is tracked beside it, and a byte-identical copy of a document already
   read (the same file name, size and bytes read; the first in path order is kept, so the engine's
-  `_project-template/` mirrors do not take a second slot). A file the distribution delivers (listed in
-  `.claude/distribution-manifest.json`, the manifest included) takes no file slot, being the estate's,
-  not the project's; a delivered skill or command still ranks as a tool. A document's words are its path's, split
+  `_project-template/` mirrors do not take a second slot). A file the distribution delivers (a key of
+  `files` in `.claude/distribution-manifest.json`, which `/distribute-defaults` writes as path to hash
+  and source; a list of paths is read too; the manifest itself included) takes no file slot, being the
+  estate's, not the project's; a delivered skill or command still ranks as a tool. A document's words are its path's, split
   on `/ _ - .` and at a lower-to-upper case change, and for a `SKILL.md` or a `.claude/commands/*.md`
   its name and frontmatter description, for any other file its first 1500 characters. A word is a
   lowercase run of letters and digits longer than one letter, not a stop word, an accented letter
   read without its accent (`stránky` is `stranky`). Each request word a document holds adds
-  ln(N/df), doubled when the word is in its path; ties go by path. **It answers only when one listed
+  ln(N/df), doubled when the word is in its path; a tie goes to this project's document before a
+  member's, then by path. **It answers only when one listed
   part holds at least two distinct words of the request**: a list resting on single shared words
   steers nothing, so then nothing is printed.
 - **Governing decisions**, from `.claude/governing-decisions.json` (decision-guard's declaration): a
@@ -85,6 +94,59 @@ Where the answer comes from:
   held by more than a tenth of the documents (`session`, `project`, `first`, `list` on the engine)
   lists none. The operator's own words it records are not matched, because they are often about
   something else; a superseded decision is not listed.
+
+**A manager's members are read too, and nothing of theirs runs.** Sessions start in a manager, and
+its work lands in its members, which often keep no record, commit guard or router of their own. The
+operator, 2026-12-03: "we never, or almost never start sessions in subbordinate repositories if
+they have their orchestrator". Measured on vsb-157 that day: mitt-sparks-orchestrator (13 sessions in
+14 days) and mcp-mitt-orchestrator (19), whose members have none of the three. So word overlap reads
+the tracked files of every member that the `relations` block of this project's `progress.json`
+declares (`PROJECT_CHARTER.md` § 14) and that this host holds:
+
+- **Where a member is.** Its `path` under this project's top. Otherwise the folder named after the
+  last segment of its origin, without `.git`, as written and then in lower case (as the estate names
+  a clone): beside this project's top. When this checkout is a linked worktree (`git worktree add`,
+  as a workflow's helper works in), its path under the main worktree's top and that folder beside
+  it are looked at next, since an ignored nested member lives only in the main one. Last, that
+  folder in the home folder. A folder counts only when it is the top of its own repository and its
+  remote `origin` is the declared one, with https, ssh, the scp form, a trailing `.git` and letter
+  case read as one. A member that declares no origin counts only at its path, inside the repository
+  whose path it is (a symbolic link out of it does not count). A member found nowhere is skipped and
+  counted, never an error.
+- **How its files are read.** Under the same rules, each from the member's own top, and df and idf
+  are over all the documents together. Its files are shown from this project's top: `<path>/<file>`
+  inside it, `../<folder>/<file>` beside it, else the absolute path. Its commands and skills rank as
+  tools. What its own `.claude/distribution-manifest.json` lists is not read at all: a member's
+  default command, which its overlay can make differ from this project's, is the estate's copy, and
+  the session runs its own.
+- **A budget.** The members are read under one budget of 20,000 files and 32 MB in all, each found
+  member in its turn given an equal share of what is left, so the first in the block cannot take it
+  all; what one leaves unused goes on to the next. What the budget cuts is said as
+  `(members: N files not read)`, before the decisions.
+- **Time.** One git call in a member gets 1 s. Locating all the members gets 2 s, since the session
+  hook gives `--members` 3 s; locating and reading them gets 6 s, since it gives `router.py` 15 s.
+  A member git gives no answer for in time (a configuration include that blocks), or that the time
+  leaves unlooked for, is listed not found; a found member whose files git cannot list in time (an
+  index that blocks) is not read; a file the time leaves unread is cut. Each is said on stderr and in
+  the block, as `(members: N files and K members not read)` (either half alone when the other is
+  0), so this project's own answer always comes within the hook's bound.
+- **Nothing of a member runs.** git runs there only to read its top, its configuration and its
+  tracked files, with `core.fsmonitor` off and hooks pointed at `/dev/null`, because `git ls-files`
+  runs a configured fsmonitor program otherwise. It inherits no `GIT_DIR`, `GIT_INDEX_FILE` or the
+  like (set inside a git hook, they would point it at this project), and never looks for a
+  repository above the member's folder (`GIT_CEILING_DIRECTORIES` is its parent, so an empty or
+  broken `.git` does not have git read the repository around it). A member's `.claude/router`, its
+  hooks and its scripts are never started. The project's own router is this project's alone.
+
+`--members` prints where the members are, as one JSON object: `{"tool": "router", "exit": 0,
+"members": [...]}`, in the block's order, each with `name`, `origin` (as declared, or null),
+`relation`, `checkout` (absolute, or null), `found`, `nested` (its checkout lies inside this project)
+and `has_guard`: its commit guard is armed, that is its `.claude/hooks/pre-commit` is an executable
+file and its own `core.hooksPath` is `.claude/hooks`, as `/start-session` Step 0.5 sets it, or that
+folder's absolute path. A guard that is there and not armed runs at no commit, and the setting does
+not travel with a clone, so a hook that stands in for a missing guard must not skip it. It is the
+one source a hook reads for where the members are. A member naming this project itself, and a
+repeat, are left out.
 
 Its limits, measured:
 
@@ -101,13 +163,28 @@ Its limits, measured:
   costs 3 of those 12 and 1 of the 14: without it, 15 and 15. A project that knows its own map
   better writes `.claude/router`.
 - It answered in 0.15 to 0.3 s on the engine and in 1.2 to 1.6 s on a project of about 9,200
-  tracked files, on every work request.
+  tracked files, on every work request. On the engine's suite fixture, 2,000 tracked files took
+  0.2 s of CPU time. As the manager of two members of 2,000 files each, all of them read, it took
+  0.54 to 0.58 s of CPU time (2026-12-03). With five members whose git never answers (a
+  configuration include that is a FIFO), `--members` answered in 2.0 s; with two whose index is a
+  FIFO, the answer came in 3.0 s and the member after them was read (the suite's section 12).
 - It never writes a file, judges nothing and opens no work: what to build on is the session's call.
 
 **At commit, the footprint comes by itself.** The commit guard (`.claude/hooks/pre-commit`) runs
-`impact_preview.py --staged` at every commit it lets through and prints the skills, documents and
-tests that cite a changed file but are not in the commit (advisory: it never refuses, and it gives
-up after `PRE_COMMIT_IMPACT_TIMEOUT` seconds, 20 by default).
+`impact_preview.py --staged` at every commit it lets through and prints how many skills, documents
+and tests cite a changed file but are not in the commit, and the five nearest of them; a project's
+own `.claude/impact` answers there instead when it declares one (advisory: it never refuses, and it
+gives up after `PRE_COMMIT_IMPACT_TIMEOUT` seconds, 20 by default).
+
+**A member's file and a member's commit.** A member may hold no guard and no impact-preview of its
+own, and its guard, when it has one, is often not armed. Where the estate's session hooks are
+installed, they take where the members are from `router.py --members` (above): the first edit of a
+member's file gets the same preview as this project's own, and a commit in a member whose guard did
+not run (it has none, it is not armed, or the commit skipped it with `--no-verify`) gets the
+footprint that guard would have printed, over every commit the call made there. Both come from this
+project's own `impact_preview.py` over the member's checkout with `--checker-top` (below), so nothing
+of the member runs. The project is the one the session started in: a `cd` into a member does not
+make the member's router, impact-preview or anything else of it the session's.
 
 ## Run it
 
@@ -120,12 +197,22 @@ python3 .claude/skills/impact-preview/impact_preview.py --json -C <dir> <path>  
 
 `--cap N` (default 20) bounds the list of paths nothing names and each check's list of paths;
 `--folder-cap N` (default 8) bounds each path's suites that read its folder. Each says how many it
-withheld.
+withheld. `--checker-top <dir>` loads decision-guard from `<dir>`'s copy instead of the checkout's,
+and runs git in the checkout with none of the programs its configuration names: `core.fsmonitor`
+off, hooks at `/dev/null`, every filter driver without its clean, smudge and process programs (git
+reads each file as it is), no `GIT_DIR` or the like inherited. Run over another repository
+(`-C <member> --checker-top .`), the tool then runs none of its files: without it, `git ls-files`
+runs a configured fsmonitor program and `--diff` a filter's clean program on a changed file.
 
 The commit guard (`.claude/hooks/pre-commit`) also runs it, as `--staged --json`, at every commit it
-lets through, and prints under `impact-preview at commit (advisory):` the skills, documents and tests
-that cite a changed file and are not in the commit. It never refuses, and it is bounded by
-`PRE_COMMIT_IMPACT_TIMEOUT` (default 20 s). The guard's own section says what it leaves out: the
+lets through, and prints under `impact-preview at commit (advisory):` how many skills, documents and
+tests cite a changed file and are not in the commit, by kind, then the five nearest, each with the
+changed file it cites (the most leading folders shared first); past five, a last line gives the
+command for the full list. A project that knows better what moves together declares `.claude/impact`,
+an executable regular file at its top: the guard runs it from there with the commit's changed paths on
+its stdin, one per line, and prints up to 12 lines of its answer instead; when it fails, runs past the
+bound or prints nothing, one line says so and the default follows. It never refuses, and it is bounded
+by `PRE_COMMIT_IMPACT_TIMEOUT` (default 20 s). The guard's own section says what it leaves out: the
 project's record and the entry documents at the top, and a match by name alone where another file
 of that name is at least as near.
 
@@ -281,7 +368,8 @@ same bytes.
 - **No project map and no project tools** in this version: what a project's own map or impact tool
   knows is not used (not until cad-designer's own impact tool is measured). The one tool it loads is
   the distributed decision-guard, to judge the declaration as the commit guard will. This is
-  `impact_preview.py`; `router.py` runs the project's own `.claude/router` when there is one (above).
+  `impact_preview.py`; `router.py` runs the project's own `.claude/router` when there is one (above),
+  never a member's.
 - **Only the five checks above.** The guard's artifact and secret check on every added file, and a
   project's own checks in `.claude/hooks/pre-commit.d/`, run on every commit and are not listed.
 - It never writes a file, runs no check and opens no work.

@@ -9,17 +9,61 @@ any project, from a request in plain words, so a hook can show the answer at eve
 without anyone remembering to ask. It is advisory: it never writes a file, and nothing depends on
 its answer.
 
+WHY IT READS THE MEMBERS. The same day the operator: "we never, or almost never start sessions in
+subbordinate repositories if they have their orchestrator". Measured on vsb-157: mitt-sparks-
+orchestrator (13 sessions in 14 days) and mcp-mitt-orchestrator (19) are where the sessions start,
+and their work lands in members (mitt-sparks-build, mitt-sparks-monitor beside them, mcp-mitt-
+databridge inside one) that keep no record, no commit guard and no router of their own. A router
+that read only the session's own repository never ranked the files the work was about. So the
+documents are this repository's and its members' (MEMBERS below), and nothing of a member runs.
+
 USAGE
   python3 -I router.py [-C DIR] [--json] [--tools N] [--files N] [--timeout S] (--goal TEXT | --goal-file FILE)
+  python3 -I router.py [-C DIR] --members
     --goal-file -   reads the request from stdin
     --tools N       how many skills and commands word overlap lists (default 3)
     --files N       how many other files word overlap lists (default 5)
     --timeout S     how long the project's own router may take, in seconds (default 15)
+    --members       prints where this repository's members are on this host, as one JSON object
+                    (MEMBERS below), and nothing else: no request is read and nothing is ranked
 
 THE ANSWER is two lists: "tools that already do it:", the project's commands and skills
-(.claude/commands/<name>.md and .claude/skills/<name>/SKILL.md, under any folder), and "files to
-build on:", every other part. Tools come first, so a skill that already does the work is seen before
-a script that merely holds the same words.
+(.claude/commands/<name>.md and .claude/skills/<name>/SKILL.md, under any folder, the members' too),
+and "files to build on:", every other part. Tools come first, so a skill that already does the work
+is seen before a script that merely holds the same words.
+
+MEMBERS (PROJECT_CHARTER.md § 14). They are what the "relations" block of this repository's
+  progress.json declares, read from the working tree (version 1, at most 100 members, each with a
+  relation word and an origin or a path; a path that is absolute or holds a ".." segment is no
+  path), less a member that names this repository's own origin and a repeat. A member's checkout on
+  this host is, in this order: its "path" under this repository's top; the folder named after the
+  last segment of its origin (".git" left off; the letters as written, then in lower case, as the
+  estate's repo_of() names a clone) beside this repository's top; and, when this repository is a
+  linked worktree (git worktree add), its path under the main worktree's top and that folder beside
+  it; last that folder in the home folder. A folder counts only when it holds .git, is the top of
+  its own repository (git never looks above it: GIT_CEILING_DIRECTORIES is its parent) and, for a
+  member with an origin, its remote "origin" is the declared origin, compared as the estate's norm()
+  compares (https, ssh and the scp form, a trailing .git and letter case read as one); a member that
+  declares no origin counts at its path alone, and only inside the repository whose path it is. A
+  member found nowhere is skipped and counted, never an error. Nothing of a member runs: git runs in
+  it only to read its top, its configuration and its tracked files, with core.fsmonitor off, hooks
+  pointed at /dev/null (git ls-files runs a configured fsmonitor program otherwise) and no GIT_DIR or
+  the like inherited, and its .claude/router, its hooks and its scripts are never started.
+  TIME. A git call in a member gets 1 s; locating all of them gets 2 s (the session hook gives
+  --members 3 s), locating and reading them 6 s (it gives router.py 15 s), both from the start of
+  the locating. A member git gave no answer for in time, or that the time left unlooked for, is
+  listed not found; a found member whose files git could not list, or not in time, is not read; a
+  file the time leaves unread is cut. Each is said on stderr, and in the text as "(members: N files
+  and K members not read)" (either half alone when the other is 0), so the session repository's
+  own answer always comes within the hook's bound.
+  --members prints {"tool": "router", "exit": 0, "members": [...]}, each member {"name" (the folder
+  name looked for, the letters as declared, or its path's last segment), "origin" (as declared, or
+  null), "relation", "checkout" (the absolute path, symbolic links resolved, or null), "found",
+  "nested" (its checkout lies inside this repository), "has_guard" (its commit guard is armed: its
+  .claude/hooks/pre-commit is an executable file and its own core.hooksPath, from any scope git
+  reads but the command line, is .claude/hooks as /start-session sets it, or that folder's absolute
+  path; a guard that is there and not armed runs at no commit)}, in the block's order: the session
+  hooks' one source for where the members are.
 
 WHERE IT COMES FROM
   1. The project's own router, when it declares one: an executable regular file .claude/router at
@@ -34,7 +78,15 @@ WHERE IT COMES FROM
      stderr never enters the text (it could hold the request): its last line goes to router.py's own
      stderr.
   2. Word overlap, the fallback. The documents are the tracked files (git ls-files) read from the
-     working tree, leaving out symbolic links, a file over 512 KB, a binary file (a NUL in its first
+     working tree, this repository's and then each found member's in the block's order, each
+     repository under the rules below read from its own top. A member's file is shown from this
+     repository's top: "<path>/<file>" inside it, "../<folder>/<file>" beside it, else its absolute
+     path. A file a member's own .claude/distribution-manifest.json lists is not read at all, a
+     delivered command or skill included: it is the estate's copy, and the session runs its own.
+     The members' files are read under one budget, 20,000 files and 32 MB in all, each found member
+     in its turn given an equal share of what is left (what it leaves unused goes on to the next);
+     what the budget or the time cuts is said in the text as "(members: N files not read)". The
+     documents leave out symbolic links, a file over 512 KB, a binary file (a NUL in its first
      4 KB), anything under _archive/, archive/, docs/handoff/, node_modules/ or vendor/, the
      workflow's own record at the project's top (session_notes.md, progress.json,
      IMPLEMENTATION_PLAN.md, consult_notes.md), a Codex adapter .agents/skills/<name>/SKILL.md whose
@@ -48,7 +100,8 @@ WHERE IT COMES FROM
      baseline's list), an accented letter read as the letter without its accent (stranky =
      stránky). Score: the sum, over the distinct request words a document holds, of ln(N / df)
      (N documents, df of them holding the word), doubled when the word is in its path. Ranked by
-     score, ties by path; a score of 0 is no match. The best --tools commands and skills and the best
+     score, ties to this repository's document before a member's, then by path; a score of 0 is no
+     match. The best --tools commands and skills and the best
      --files other documents are the answer, but only when one of them holds at least 2 distinct
      request words: an answer resting on single shared words is no answer, and nothing is printed.
      This is not the find-existing baseline (the engine's docs/find-existing-goals-2026-12.md), which
@@ -68,9 +121,15 @@ OUTPUT. Text: the block a session sees, at most 1600 characters, or nothing when
   Its first line is "router, request (<the project's own router .claude/router | word overlap>;
   advisory): existing parts to build on"; then "tools that already do it:" and "files to build on:",
   each followed by its parts as "- <path> (<the request's words it holds>)" and left out when it has
-  none. --json prints one object: tool, exit, source ("project", "overlap" or "none"), router
-  (".claude/router" when the project has one, else null), parts (path, words, score, kind "tool" or
-  "file"; tools first), decisions (id, home) and text.
+  none; "(members: N files not read)" before the decisions when the members' budget or time cut
+  any; the last line names impact_preview.py, and when a listed part is a member's file (its path
+  starts with "../" or "/", or with a found nested member's "<path>/") it also names the run for a
+  member's file: -C <its checkout> --checker-top . <its path there>, which runs nothing of the
+  member. --json
+  prints one object: tool, exit, source ("project", "overlap" or "none"), router (".claude/router"
+  when the project has one, else null), parts (path, words, score, kind "tool" or "file"; tools
+  first), decisions (id, home), members (as --members gives them, each with "files": how many of its
+  tracked files were read, 0 when word overlap did not run; [] for a blank request) and text.
 
 EXIT 0 answered, also when nothing matches; 2 cannot run (not a git work tree, bad arguments, a
   request file that cannot be read, or a defect in the tool, in one line).
@@ -86,7 +145,9 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 import unicodedata
+from urllib.parse import urlsplit
 
 PROG = "router"
 TOOLS = 3                    # commands and skills word overlap lists
@@ -106,6 +167,22 @@ DECISION_DF_MAX = 0.1        # a word held by more than this share of the docume
 DECISIONS_CAP = 400          # characters of the decisions line
 NOTE_CAP = 160               # characters of the reason a project router failed
 STDERR_CAP = 200             # characters of the project router's last stderr line passed on
+MEMBER_FILES = 20000         # files of the members read in all, at most
+MEMBER_BYTES = 32 << 20      # bytes of them read in all, at most
+MEMBERS_MAX = 100            # members carried, as the charter's reader carries them (§ 14)
+RECORD_MAX = 64 << 20        # a larger progress.json declares no members here
+# The members' time, so the session's own answer comes within the hooks' bounds whatever a member does
+# (a configuration include that blocks, an index git cannot open): one blocked git call cost 30 s.
+MEMBER_GIT_TIMEOUT = 1.0     # seconds one git call in a member may take
+FIND_SECONDS = 2.0           # seconds to locate all the members (the session hook gives --members 3 s)
+MEMBER_SECONDS = 6.0         # seconds to locate and read them (it gives router.py 15 s at most)
+# git in a member runs none of the programs its configuration names: git ls-files runs a configured
+# core.fsmonitor program (measured with git 2.43 on 2026-12-03), and no hook is to run either.
+MEMBER_GIT = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null")
+# Where git would be told to look instead of the folder it is given: never inherited into a member.
+GIT_PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+             "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+SCP = re.compile(r"^(?:[^@/\s]+@)?([^:/\s]+):(.+)$")
 SKIP_SEGMENTS = {"_archive", "archive", "node_modules", "vendor"}
 RECORDS = {"session_notes.md", "progress.json", "IMPLEMENTATION_PLAN.md", "consult_notes.md"}
 HEAD = "router, request (%s; advisory): existing parts to build on"
@@ -114,6 +191,11 @@ LABEL_OVERLAP = "word overlap"
 TOOLS_HEAD = "tools that already do it:"
 FILES_HEAD = "files to build on:"
 TAIL = "Before changing a file: python3 .claude/skills/impact-preview/impact_preview.py <path>"
+# When a member's file is listed: impact_preview.py run here on it finds nothing, which reads as an
+# all-clear, and run in the member it would start the member's own decision-guard. With --checker-top
+# this project's tool reads the member and runs nothing of it (its git included).
+TAIL_MEMBER = ("Before changing a file: python3 .claude/skills/impact-preview/impact_preview.py <path>, or for a"
+               " member's file -C <its checkout> --checker-top . <its path there>")
 COMMAND_RE = re.compile(r"(?:^|/)\.claude/commands/([^/]+)\.md$")
 TOOL_RE = re.compile(r"(?:^|/)\.claude/(?:commands/[^/]+\.md|skills/[^/]+/SKILL\.md)$")
 ADAPTER_RE = re.compile(r"^((?:.*/)?)\.agents/skills/([^/]+)/SKILL\.md$")
@@ -133,6 +215,9 @@ don doesn didn isn aren wasn weren won wouldn shouldn couldn hasn haven hadn ll 
 
 class CannotRun(Exception):
     pass
+
+
+CUT = "cut"                  # read_document's answer when the members' budget is spent
 
 
 def fold(text):
@@ -219,10 +304,11 @@ def adapter_twin(path, tracked):
         or (prefix + ".claude/commands/" + name + ".md") in tracked
 
 
-def read_document(top, path):
+def read_document(top, path, budget=None):
     """(the text whose words count for this tracked path, what makes it a copy of another), or None
-    when it is no document. Two documents are copies when they have the same file name, the same size
-    and the same bytes read (a whole SKILL.md or command; an ordinary file's first 6000 bytes)."""
+    when it is no document, or CUT when the budget (a member's file) has no room for it. Two
+    documents are copies when they have the same file name, the same size and the same bytes read
+    (a whole SKILL.md or command; an ordinary file's first 6000 bytes)."""
     full = os.path.join(top, path)
     try:
         st = os.lstat(full)
@@ -231,6 +317,9 @@ def read_document(top, path):
     if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_BYTES:
         return None                         # a symbolic link, a submodule, or too large
     whole = os.path.basename(path) == "SKILL.md" or COMMAND_RE.search(path)
+    want = st.st_size if whole else min(st.st_size, max(BINARY_PROBE, FIRST_CHARS * 4))
+    if budget is not None and not budget.take(want):
+        return CUT
     try:
         with open(full, "rb") as fh:
             data = fh.read() if whole else fh.read(max(BINARY_PROBE, FIRST_CHARS * 4))
@@ -247,60 +336,379 @@ def read_document(top, path):
     return text[:FIRST_CHARS], copy
 
 
-def overlap(top, request, tools, files):
-    """Word overlap over the tracked files: (the best `tools` commands and skills, the best `files`
-    other documents, best first, each {"path", "words", "score", "kind"}; df of the request's words;
-    N, the number of documents)."""
-    q = set(words(request))
-    if not q:
-        return [], [], {}, 0
-    raw = git(top, "-c", "core.quotepath=off", "ls-files", "-z")
+class Clock(object):
+    """The members' time, from the start of locating them: FIND_SECONDS to locate them, MEMBER_SECONDS
+    to locate and read them. unread counts the members it left unread: git gave no answer, or the
+    time ran out, before one was found or its files listed (said in the text with the files cut)."""
+
+    def __init__(self):
+        now = time.monotonic()
+        self.end = now + MEMBER_SECONDS
+        self.find_end = min(now + FIND_SECONDS, self.end)
+        self.unread = 0
+
+    def left(self, finding=False):
+        return (self.find_end if finding else self.end) - time.monotonic()
+
+
+class Budget(object):
+    """The members' read budget: MEMBER_FILES files and MEMBER_BYTES bytes in all, each member in its
+    turn held to its share (share()), and nothing once the members' time is spent; what it refuses is
+    counted in cut."""
+
+    def __init__(self, clock):
+        self.files, self.bytes, self.cut = 0, 0, 0
+        self.cap_files, self.cap_bytes = MEMBER_FILES, MEMBER_BYTES
+        self.clock = clock
+
+    def share(self, members_left):
+        """Before a member is read: it may take an equal share of what is left among the members still
+        to be read (it among them); what it leaves unused goes on to the next."""
+        k = max(1, members_left)
+        self.cap_files = self.files + (MEMBER_FILES - self.files) // k
+        self.cap_bytes = self.bytes + (MEMBER_BYTES - self.bytes) // k
+
+    def take(self, nbytes):
+        """True, and counted, when a file of nbytes may be read; False, and counted as cut, if not."""
+        if self.files >= self.cap_files or self.bytes + nbytes > self.cap_bytes:
+            self.cut += 1
+            return False
+        if self.clock.left() <= 0:
+            self.cut += 1                   # the members' time is spent
+            return False
+        self.files += 1
+        self.bytes += nbytes
+        return True
+
+
+def gather(root, shown, q, docs, copies, budget=None):
+    """Add the documents of the repository at root to docs, each (the path shown: shown + its path
+    there; the request words it holds; those in its path; its kind; whether the distribution
+    delivers it; whether it is a member's). This repository's files are read with no budget and git's
+    failure is CannotRun; a member's under the budget and the members' time, its delivered files not
+    at all, and a member git cannot list, or not in time, is said on stderr, counted in the clock's
+    unread and adds nothing. Returns how many of the member's files were read."""
+    member = budget is not None
+    if not member:
+        raw = git(root, "-c", "core.quotepath=off", "ls-files", "-z")
+    else:
+        rc, raw = member_git(root, "-c", "core.quotepath=off", "ls-files", "-z", left=budget.clock.left())
+        if rc != 0:
+            budget.clock.unread += 1
+            write(sys.stderr, "%s: member %s not read: %s\n"
+                  % (PROG, root, "git gave no answer in time" if rc < 0 else "git ls-files failed"))
+            return 0
     tracked = {p.decode("utf-8", "surrogateescape") for p in raw.split(b"\0") if p}
-    docs = []                               # (path, request words it holds, those in its path)
-    copies = set()
+    delivered = distributed(root)           # the engine's files, delivered there: tools, never parts
+    before = budget.files if member else 0
     for path in sorted(tracked):
         if skipped(path) or adapter_twin(path, tracked):
             continue
-        read = read_document(top, path)
+        if member and path in delivered:
+            continue                        # the engine's copy in a member: the session runs its own
+        read = read_document(root, path, budget)
+        if read is CUT:
+            continue                        # the members' budget or time is spent: counted, not read
         if read is None or read[1] in copies:
             continue                        # no document, or a copy of one read before it
         text = read[0]
         copies.add(read[1])
         pw = path_words(path) & q
         held = (set(words(text)) & q) | pw
-        docs.append((path, held, pw))
+        docs.append((shown + path, held, pw, kind_of(path), path in delivered, member))
+    return budget.files - before if member else 0
+
+
+def overlap(top, request, tools, files, members=(), clock=None):
+    """Word overlap over the tracked files of this repository and of every found member: (the best
+    `tools` commands and skills, the best `files` other documents, best first, each {"path",
+    "words", "score", "kind"}; df of the request's words; N, the number of documents; how many of the
+    members' files the budget or the time cut). Each found member's "files" is set to how many of its
+    were read."""
+    q = set(words(request))
+    if not q:
+        return [], [], {}, 0, 0
+    docs = []
+    copies = set()
+    gather(top, "", q, docs, copies)
+    budget = Budget(clock or Clock())
+    found = [m for m in members if m["found"]]
+    for i, m in enumerate(found):
+        budget.share(len(found) - i)
+        m["files"] = gather(m["checkout"], shown_prefix(top, m["checkout"]), q, docs, copies, budget)
     n = len(docs)
     df = {}
-    for _, held, _ in docs:
+    for _, held, _, _, _, _ in docs:
         for w in held:
             df[w] = df.get(w, 0) + 1
     idf = {w: math.log(n / c) for w, c in df.items()}
     ranked = []
-    for path, held, pw in docs:
+    for path, held, pw, kind, delivered, member in docs:
         parts = sorted(((idf[w] * (2 if w in pw else 1), w) for w in held if idf[w] > 0),
                        key=lambda t: (-t[0], t[1]))
         score = sum(c for c, _ in parts)
         if score > 0:
-            ranked.append((score, path, [w for _, w in parts]))
-    ranked.sort(key=lambda t: (-t[0], t[1]))
+            ranked.append((score, path, [w for _, w in parts], kind, delivered, member))
+    ranked.sort(key=lambda t: (-t[0], t[5], t[1]))   # a tie: the session repository first
 
     def part(r):
-        return {"path": r[1], "words": r[2], "score": round(r[0], 4), "kind": kind_of(r[1])}
-    found = [part(r) for r in ranked]
-    delivered = distributed(top)            # the engine's files, delivered here: tools, never parts
-    return ([p for p in found if p["kind"] == "tool"][:tools],
-            [p for p in found if p["kind"] == "file" and p["path"] not in delivered][:files], df, n)
+        return {"path": r[1], "words": r[2], "score": round(r[0], 4), "kind": r[3]}
+    return ([part(r) for r in ranked if r[3] == "tool"][:tools],
+            [part(r) for r in ranked if r[3] == "file" and not r[4]][:files], df, n, budget.cut)
+
+
+# --- members (PROJECT_CHARTER.md § 14) --------------------------------------------------------------
+def norm(origin):
+    """An origin as the estate compares it (scripts/lib/estate-reach.sh norm(), refs_check.py's
+    norm()): the scp form or a URL; host lower-cased, a trailing '.' and a default port dropped; path
+    stripped of its '/' and a trailing .git, lower-cased. "" when it is no URL (a local path)."""
+    s = (origin or "").strip()
+    if not s:
+        return ""
+    m = SCP.match(s)
+    if m and "://" not in s:
+        return host_path(m.group(1), m.group(2))
+    try:
+        u = urlsplit(s if "://" in s else "https://" + s)
+        host = u.hostname or ""
+        port = u.port
+    except ValueError:
+        return ""
+    if port and not ((u.scheme == "https" and port == 443) or (u.scheme == "ssh" and port == 22)):
+        host = "%s:%d" % (host, port)
+    return host_path(host, u.path)
+
+
+def host_path(host, path):
+    h = host.lower().rstrip(".") if host else ""
+    p = re.sub(r"\.git$", "", path.strip("/"), flags=re.I).lower() if path else ""
+    return "%s/%s" % (h, p) if h and p else ""
+
+
+def same_origin(url, declared):
+    """True when a checkout's remote url is the declared origin: equal once normalised, or, when
+    neither is a URL, equal as written."""
+    a, b = norm(url), norm(declared)
+    if a or b:
+        return a == b
+    return bool(url.strip()) and url.strip() == declared.strip()
+
+
+def member_git(root, *args, left=None):
+    """(exit, stdout) of git in root, running none of the programs its configuration names
+    (MEMBER_GIT), inheriting no GIT_DIR or the like, and never looking for a repository above root
+    (GIT_CEILING_DIRECTORIES: an empty or broken .git there would have git read the repository around
+    it); given MEMBER_GIT_TIMEOUT, or `left` seconds when fewer. (-1, b"") when git cannot run, gives
+    no answer in that time, or no time is left."""
+    timeout = MEMBER_GIT_TIMEOUT if left is None else min(MEMBER_GIT_TIMEOUT, left)
+    if timeout <= 0:
+        return -1, b""
+    env = {k: v for k, v in os.environ.items() if k not in GIT_PLACE}
+    env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.abspath(root))
+    try:
+        r = subprocess.run(["git", "-C", root] + list(MEMBER_GIT) + list(args), capture_output=True,
+                           stdin=subprocess.DEVNULL, env=env, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return -1, b""
+    return r.returncode, r.stdout
+
+
+def member_path(value):
+    """A member's path as § 14 allows it (relative, inside this repository, no '..' segment), with
+    empty and '.' segments dropped, or "" for none."""
+    if not isinstance(value, str):
+        return ""
+    p = value.strip()
+    if not p or p.startswith("/") or any(c in p for c in "\0\n\r\t\\"):
+        return ""
+    segs = [s for s in p.split("/") if s not in ("", ".")]
+    return "" if not segs or ".." in segs else "/".join(segs)
+
+
+def origin_name(origin):
+    """The folder a member's checkout is looked for under: its origin's last path segment without
+    .git, the letters as written; "" when that is no folder name."""
+    s = origin.strip().rstrip("/")
+    seg = re.split(r"[/:]", s)[-1] if s else ""
+    seg = re.sub(r"\.git$", "", seg, flags=re.I)
+    return "" if seg in ("", ".", "..") or "\0" in seg or "\\" in seg else seg
+
+
+def declared_members(top):
+    """The members the relations block of this repository's progress.json (its working tree)
+    declares, each {"origin", "path", "relation", "name"}, in its order: version 1, at most
+    MEMBERS_MAX, each with a relation word and an origin or a usable path. [] for no such block."""
+    try:
+        with open(os.path.join(top, "progress.json"), "rb") as fh:
+            data = fh.read(RECORD_MAX + 1)
+    except OSError:
+        return []
+    if len(data) > RECORD_MAX or b'"relations"' not in data:
+        return []                           # too large, or no block: most records are not parsed
+    try:
+        doc = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        return []
+    rel = doc.get("relations") if isinstance(doc, dict) else None
+    if not isinstance(rel, dict) or rel.get("version") != 1 or not isinstance(rel.get("members"), list):
+        return []
+    out = []
+    for m in rel["members"][:MEMBERS_MAX]:
+        if not isinstance(m, dict) or not isinstance(m.get("relation"), str) or not m["relation"].strip():
+            continue
+        origin = m["origin"].strip() if isinstance(m.get("origin"), str) else ""
+        path = member_path(m.get("path"))
+        if not origin and not path:
+            continue
+        name = origin_name(origin) if origin else path.rsplit("/", 1)[-1]
+        out.append({"origin": origin, "path": path, "relation": m["relation"], "name": name})
+    return out
+
+
+def inside(path, top):
+    return path == top or path.startswith(top.rstrip("/") + "/")
+
+
+def member_config(real, left):
+    """{key: value} of remote.origin.url and core.hookspath as git reads them in the member at real,
+    from every scope but the command line (where router.py points hooks at /dev/null), the last one
+    read winning as with git config --get; None when git gave no answer in time."""
+    rc, out = member_git(real, "config", "--show-scope", "--get-regexp",
+                         r"^(remote\.origin\.url|core\.hookspath)$", left=left)
+    if rc < 0:
+        return None
+    values = {}
+    for line in out.decode("utf-8", "surrogateescape").splitlines() if rc == 0 else ():
+        scope, _, rest = line.partition("\t")
+        key, _, value = rest.partition(" ")
+        if scope != "command" and key:
+            values[key.lower()] = value.strip()
+    return values
+
+
+def locate(bases, m, taken, clock):
+    """(the real path of member m's checkout on this host, its configuration, False), or (None, None,
+    whether git gave no answer, or the members' time ran out, before it could be told). Looked for at
+    its path under each base (this repository's top, then the main worktree's when this is a linked
+    worktree) and in the folder named after its origin beside it, then in the home folder; the folder
+    name as written, then in lower case. A folder counts only when it holds .git, is its repository's
+    top, and its remote origin is the declared origin; a member that declares no origin counts at its
+    path alone, and only inside the repository whose path it is."""
+    names = [n for n in dict.fromkeys([m["name"], m["name"].lower()]) if n]
+    places = []
+    for base in bases:
+        if m["path"]:
+            places.append((os.path.join(base, m["path"]), base))
+        if m["origin"]:
+            places += [(os.path.join(os.path.dirname(base), name), None) for name in names]
+    home = os.path.expanduser("~")
+    if m["origin"] and os.path.isabs(home):
+        places += [(os.path.join(home, name), None) for name in names]
+    tried, late = set(), False
+    for place, base in places:
+        real = os.path.realpath(place)
+        if real in tried or real in taken or not os.path.lexists(os.path.join(real, ".git")):
+            continue
+        tried.add(real)
+        if not m["origin"] and not inside(real, base):
+            continue                        # its path leads out of the repository it is declared in
+        rc, out = member_git(real, "rev-parse", "--show-toplevel", left=clock.left(finding=True))
+        if rc < 0:
+            late = True
+            continue
+        if rc != 0 or os.path.realpath(out.decode("utf-8", "surrogateescape").strip()) != real:
+            continue                        # its .git is no repository, or its work tree is elsewhere
+        config = member_config(real, clock.left(finding=True))
+        if config is None:
+            late = True
+            continue
+        if not m["origin"] or same_origin(config.get("remote.origin.url", ""), m["origin"]):
+            return real, config, False
+    return None, None, late
+
+
+def armed(checkout, config):
+    """has_guard: the member's commit guard runs at its commits. Its .claude/hooks/pre-commit is an
+    executable file and its own core.hooksPath (config, as member_config read it) is .claude/hooks,
+    as /start-session Step 0.5 sets it, or that folder's absolute path. The setting is the
+    repository's own and does not travel with a clone, and /start-session arms only its top and the
+    folders right under it, so a guard that is there is often not armed."""
+    hooks = os.path.join(checkout, ".claude", "hooks")
+    hook = os.path.join(hooks, "pre-commit")
+    if not (os.path.isfile(hook) and os.access(hook, os.X_OK)):
+        return False
+    value = (config or {}).get("core.hookspath", "")
+    if not value:
+        return False
+    return os.path.realpath(os.path.join(checkout, os.path.expanduser(value))) == os.path.realpath(hooks)
+
+
+def find_members(top, clock=None):
+    """M1: every member the relations block declares, but one naming this repository and a repeat,
+    located on this host within the members' time: [{"name", "origin", "relation", "checkout",
+    "found", "nested", "has_guard"}], in the block's order. A member found nowhere is listed with
+    checkout null; one git gave no answer for in time is too, said on stderr and counted in the
+    clock's unread."""
+    declared = declared_members(top)
+    if not declared:
+        return []
+    clock = clock or Clock()
+    real_top = os.path.realpath(top)
+    bases = [real_top]
+    rc, out = member_git(real_top, "rev-parse", "--git-common-dir", left=clock.left(finding=True))
+    common = out.decode("utf-8", "surrogateescape").strip() if rc == 0 else ""
+    if common:
+        common = os.path.realpath(os.path.join(real_top, common))
+        if os.path.basename(common) == ".git" and os.path.dirname(common) != real_top:
+            bases.append(os.path.dirname(common))   # a linked worktree: the top of the main one
+    rc, out = member_git(real_top, "config", "--get", "remote.origin.url", left=clock.left(finding=True))
+    own = out.decode("utf-8", "replace").strip() if rc == 0 else ""
+    seen, taken, listed = set(), set(bases), []
+    for m in declared:
+        key = norm(m["origin"]) or m["origin"] or "path:" + m["path"]
+        if key in seen:
+            continue                        # a repeat: the first stands
+        seen.add(key)
+        if m["origin"] and own and same_origin(own, m["origin"]):
+            continue                        # it names this repository itself
+        checkout, config, late = locate(bases, m, taken, clock)
+        if checkout:
+            taken.add(checkout)
+        elif late:
+            clock.unread += 1
+            write(sys.stderr, "%s: member %s not looked for: git gave no answer within the members' time\n"
+                  % (PROG, m["name"] or m["path"]))
+        listed.append({"name": m["name"], "origin": m["origin"] or None, "relation": m["relation"],
+                       "checkout": checkout, "found": checkout is not None,
+                       "nested": bool(checkout) and inside(checkout, real_top),
+                       "has_guard": bool(checkout) and armed(checkout, config)})
+    return listed
+
+
+def shown_prefix(top, checkout):
+    """How a member's files are shown from this repository's top: "<path>/" inside it, "../<folder>/"
+    beside it, else the checkout's absolute path and "/"."""
+    real_top = os.path.realpath(top)
+    if inside(checkout, real_top):
+        return os.path.relpath(checkout, real_top) + "/"
+    if os.path.dirname(checkout) == os.path.dirname(real_top):
+        return "../" + os.path.basename(checkout) + "/"
+    return checkout.rstrip("/") + "/"
 
 
 def distributed(top):
     """The paths .claude/distribution-manifest.json lists: what the estate's distribution delivers
     and overwrites (the commit guard, the skills' scripts). They are not the project's own parts to
-    build on, so they never take a file slot; a delivered skill or command still ranks as a tool."""
+    build on, so they never take a file slot; a delivered skill or command still ranks as a tool.
+    /distribute-defaults writes "files" as an object, path -> {sha256, source}; a list of paths is
+    read too."""
     try:
         with open(os.path.join(top, ".claude", "distribution-manifest.json"), encoding="utf-8") as fh:
             listed = json.load(fh).get("files")
     except (OSError, ValueError, AttributeError):
         return set()
+    if isinstance(listed, dict):
+        listed = list(listed)               # the form the distribution writes: its keys are the paths
     if not isinstance(listed, list):
         return set()
     return {f for f in listed if isinstance(f, str)} | {".claude/distribution-manifest.json"}
@@ -460,9 +868,22 @@ def cut(text, cap):
     return text if len(text) <= cap else text[:cap - 3].rstrip() + "..."
 
 
-def compose(label, note, parts, decided):
+def plural(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def of_member(path, members):
+    """True for a part that is a member's file: shown as "../<folder>/<file>" or by its absolute
+    path, or under a found nested member's "<path>/"."""
+    if path.startswith(("../", "/")):
+        return True
+    return any(m["found"] and m["nested"] and path.startswith(m["shown"]) for m in members)
+
+
+def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL):
     """The block a session sees: at most TEXT_CAP characters, the first line HEAD exactly, the tools
-    list before the files list; past the cap the last files, then the last tools, are withheld."""
+    list before the files list, then what the members' budget and time left unread; past the cap the
+    last files, then the last tools, are withheld."""
     head = [HEAD % label] + ([note] if note else [])
     items = []
     for p in parts:
@@ -472,6 +893,8 @@ def compose(label, note, parts, decided):
     if decided:
         dec = [cut("decisions it may touch: " + "; ".join("%s -> %s" % (d["id"], d["home"]) for d in decided),
                    DECISIONS_CAP)]
+    what = ([plural(unread, "file")] if unread else []) + ([plural(unread_members, "member")] if unread_members else [])
+    more = ["(members: %s not read)" % " and ".join(what)] if what else []
     keep = len(items)
     while True:
         body = []
@@ -480,7 +903,7 @@ def compose(label, note, parts, decided):
             gone = sum(1 for k, _ in items[keep:] if k == kind)
             if mine or gone:
                 body += [title] + mine + (["- (%d more not shown)" % gone] if gone else [])
-        text = "\n".join(head + body + dec + [TAIL])
+        text = "\n".join(head + body + more + dec + [tail])
         if len(text) <= TEXT_CAP or keep == 0:
             return text[:TEXT_CAP]
         keep -= 1
@@ -490,17 +913,23 @@ def route(args, cwd):
     top = project_top(cwd)
     request = args.request
     res = {"tool": PROG, "exit": 0, "source": "none", "router": None, "parts": [], "decisions": [],
-           "text": ""}
+           "members": [], "text": ""}
     if not request.strip():
         return res
+    clock = Clock()
+    members = find_members(top, clock)
+    for m in members:
+        m["files"] = 0
+    res["members"] = members
     declared, parts, why = run_project_router(top, request, args.timeout)
     res["router"] = declared
-    note, df, n = None, None, 0
+    note, df, n, unread, unread_members = None, None, 0, 0, 0
     if parts:
         res["source"], label = "project", LABEL_PROJECT
         parts = [p for p in parts if p["kind"] == "tool"] + [p for p in parts if p["kind"] == "file"]
     else:
-        tools, files, df, n = overlap(top, request, args.tools, args.files)
+        tools, files, df, n, unread = overlap(top, request, args.tools, args.files, members, clock)
+        unread_members = clock.unread
         parts = tools + files
         if not any(len(p["words"]) >= MIN_WORDS for p in parts):
             parts = []                      # single shared words only: no answer
@@ -512,7 +941,9 @@ def route(args, cwd):
     res["parts"] = parts
     res["decisions"] = decisions(top, request, df, n)
     if parts:
-        res["text"] = compose(label, note, parts, res["decisions"])
+        nested = [dict(m, shown=shown_prefix(top, m["checkout"])) for m in members if m["found"] and m["nested"]]
+        tail = TAIL_MEMBER if any(of_member(p["path"], nested) for p in parts) else TAIL
+        res["text"] = compose(label, note, parts, res["decisions"], unread, unread_members, tail)
     elif note:
         write(sys.stderr, "%s: %s, which found nothing\n" % (PROG, note))
     return res
@@ -557,6 +988,8 @@ def main(argv=None):
     goal = ap.add_mutually_exclusive_group(required=True)
     goal.add_argument("--goal", metavar="TEXT", help="the request, in plain words")
     goal.add_argument("--goal-file", metavar="FILE", help="read the request from FILE ('-' is stdin)")
+    goal.add_argument("--members", action="store_true",
+                      help="print where this repository's members are on this host, as one JSON object")
     ap.add_argument("-C", metavar="DIR", default=".", dest="cwd", help="run in DIR")
     ap.add_argument("--json", action="store_true", help="one JSON object on stdout")
     ap.add_argument("--tools", type=int, default=TOOLS,
@@ -573,13 +1006,20 @@ def main(argv=None):
     if not (args.timeout > 0 and math.isfinite(args.timeout)):
         ap.error("--timeout must be a number of seconds above 0")
     try:
+        if args.members:
+            res = {"tool": PROG, "exit": 0, "members": find_members(project_top(os.path.abspath(args.cwd)))}
+            write(sys.stdout, json.dumps(res, ensure_ascii=False) + "\n")
+            return 0
         args.request = read_request(args)
         res = route(args, os.path.abspath(args.cwd))
     except CannotRun as exc:
         why = " ".join(str(exc).split())
-        if args.json:
+        if args.members:
+            write(sys.stdout, json.dumps({"tool": PROG, "exit": 2, "error": why, "members": []}) + "\n")
+        elif args.json:
             write(sys.stdout, json.dumps({"tool": PROG, "exit": 2, "error": why, "source": "none",
-                                          "router": None, "parts": [], "decisions": [], "text": ""}) + "\n")
+                                          "router": None, "parts": [], "decisions": [], "members": [],
+                                          "text": ""}) + "\n")
         write(sys.stderr, "%s: cannot run: %s\n" % (PROG, why))
         return 2
     if args.json:
