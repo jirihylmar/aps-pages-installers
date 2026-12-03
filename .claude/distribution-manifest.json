@@ -1,7 +1,7 @@
 {
   "_comment": "Written by /distribute-defaults. Proves the engine delivered these exact bytes. /repo-hygiene reads this BEFORE classifying any default as hand-edited. A hash match here means DELIVERED, whatever the git state. Never edit by hand.",
-  "written_at": "2026-12-03T06:54:25Z",
-  "canonical_commit": "846c6a8181cb0f8bb65bb1c5faf94901c7eec251",
+  "written_at": "2026-12-03T09:32:04Z",
+  "canonical_commit": "8faa10bcaba08ab34183fc3c00fea2728240fd8d",
   "files": {
     ".claude/commands/add-work.md": { "sha256": "405224ea6e4021449a5e4f59bfd7362eb8a8e347bf5c7b6b6d22c380caa41830", "source": "canonical" },
     ".claude/commands/check-aws.md": { "sha256": "0d72e62637cbebd98457502de045f37cec23ad74db30060f7993d259c1f9da00", "source": "canonical" },
@@ -29,7 +29,8 @@
     ".claude/skills/decision-guard/SKILL.md": { "sha256": "238723306943a877a5ac9d4405445d89cc16bd052514f51beda622ad161427a5", "source": "canonical" },
     ".claude/skills/central-sign-in/SKILL.md": { "sha256": "0261943610227cd5dde8959fe7d339d7dd291bc30219e237c2a46dec1269bf18", "source": "canonical" },
     ".claude/skills/impact-preview/impact_preview.py": { "sha256": "cca7bcd19e5164863bb0580db2ac26f849cdd60b0858906b385f89b6bd67bf0a", "source": "canonical" },
-    ".claude/skills/impact-preview/SKILL.md": { "sha256": "3069df4b9816edffd826a56b738ad737ef33e1ec13a99c461407f47138e28bb8", "source": "canonical" },
+    ".claude/skills/impact-preview/router.py": { "sha256": "68c22df6bc2e945e9c5e529e36174b2320a5095f3813fbc180a4cb7820a46b99", "source": "canonical" },
+    ".claude/skills/impact-preview/SKILL.md": { "sha256": "44c7402525bee90f3f39da56fbe5ea1dcd532318d69bf1ab3492393daa2a27ad", "source": "canonical" },
     ".claude/skills/overlay-check/SKILL.md": { "sha256": "9b519a0dc523d8c5afe94650beb3c600855173448c5732d62618a334e9409535", "source": "canonical" },
     ".claude/skills/overlay-check/overlay_check.py": { "sha256": "c96c85c8c97a7633ebb745dfa45bc296bd23ce0a01437f2f8ffb30d9a18339d0", "source": "canonical" },
     ".claude/skills/progress-check/progress_check.py": { "sha256": "15fcf6688882a8967867304b790ab0a392129bf51335ba5a5aac9e5ca32f3cb9", "source": "canonical" },
@@ -65,7 +66,7 @@
     ".agents/skills/syndicate-refresh-remote/SKILL.md": { "sha256": "fe3eeae51fa43ee3713e5d6526cdce00dfac8f97548098c5bc1d19c7f90c67e2", "source": "canonical" },
     ".agents/skills/decision-guard/SKILL.md": { "sha256": "5a94f8c40896e0994dd31696f210f035ae95a79347cff149440b1e45f28f8913", "source": "canonical" },
     ".agents/skills/central-sign-in/SKILL.md": { "sha256": "145c91962dbc2c9854a629619a846f9545c1b693380763147aa085b147c6a9c9", "source": "canonical" },
-    ".agents/skills/impact-preview/SKILL.md": { "sha256": "ec6a25a0eb3b9390959a65dd8cc7969f647c41f0bca3590dcbe1436a2026fc76", "source": "canonical" },
+    ".agents/skills/impact-preview/SKILL.md": { "sha256": "0da081924ee1b04d1985a5d819cd8f1c4e99e61e2f81fbcaad7ede02e244441a", "source": "canonical" },
     ".agents/skills/setup/SKILL.md": { "sha256": "d07b7f6a6baf7892b2a6ff087f316a5814f4c836565eae3cd7fa16abd9eeaf40", "source": "canonical" },
     ".agents/skills/overlay-check/SKILL.md": { "sha256": "36b5416af34a481ea45d94a685ee17d9377b48d68d5cb6bfd898a653b82445b5", "source": "canonical" },
     ".agents/skills/progress-check/SKILL.md": { "sha256": "125a5a665e165ab0f011c3e1967d1473a6f26a30f31f7bd8306e944fcecc2405", "source": "canonical" },
@@ -80,6 +81,6 @@
     ".agents/skills/naming-conventions/SKILL.md": { "sha256": "7ea8aeb02a2f6a6f866b66dd5d32200015f5d86fbcaaff03787d26cc1a8cac79", "source": "canonical" },
     ".agents/skills/generate-phases/SKILL.md": { "sha256": "38a3acee51c59a21817e12ce87c9a22c5af7c4cce69860df4931a19314784ca3", "source": "canonical" },
     "PROJECT_CHARTER.md": { "sha256": "ec512acf2ba11dcf171b640362ff948499e4a257a33ab4e345223dcd6c0e13ec", "source": "canonical" },
-    ".claude/hooks/pre-commit": { "sha256": "c52d34977780dbda676e77b7ae10c236868581e5edb952e7dd7cd9805733bf0a", "source": "canonical" }
+    ".claude/hooks/pre-commit": { "sha256": "d0662c764b4e56d153c2a5c3610c68526b3ec860d44f5c8f46c72ea76902f2db", "source": "canonical" }
   }
 }

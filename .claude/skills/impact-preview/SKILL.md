@@ -1,6 +1,6 @@
 ---
 name: impact-preview
-description: List, before the work, what else a change to given files or directories has to move, or where a name (an endpoint, a command) is used - the project's own skills and commands that name each file, the current documents and tests that cite it, the entry document's Operate and Rebuild rows, the documents registered for /update-progress Step 7, and which distributed check will look at it at commit - and which changed files nothing names. Advisory and read-only. Invoke before changing files, to see what else must change with them; before a commit, with --staged; and in place of grepping the skills for a path by hand.
+description: List, before the work, what else a change to given files or directories has to move, or where a name (an endpoint, a command) is used - the project's own skills and commands that name each file, the current documents and tests that cite it, the entry document's Operate and Rebuild rows, the documents registered for /update-progress Step 7, and which distributed check will look at it at commit - and which changed files nothing names; and, before the design, which existing parts a request should build on (router.py, the project's own .claude/router or word overlap). Advisory and read-only. Invoke before designing a request, with router.py; before changing files, to see what else must change with them; before a commit, with --staged; and in place of grepping the skills for a path by hand.
 ---
 
 # impact-preview
@@ -19,6 +19,96 @@ phase 242 (syndicate-playbooks-examples' `docs/low-token-operation-intake-2026-1
 no project map: it reads only what is tracked. It changes no check, and nothing depends on its
 answer.
 
+## Before the work: router.py
+
+`impact_preview.py` answers once the files are chosen. `router.py` answers the question before
+that: which existing parts of this project a request should build on, so the design starts from
+them instead of beside them. It was added in the engine's phase 253, after cad-designer's sessions
+of 2026-12-03 were measured never asking it before the design. Where the estate's session hooks are
+installed they show its answer at a work request; run it by hand the same way:
+
+```bash
+python3 -I .claude/skills/impact-preview/router.py --goal "the request, in plain words"
+python3 -I .claude/skills/impact-preview/router.py --json --goal-file -   # the request on stdin
+```
+
+Its block starts `router, request (<where the answer came from>; advisory): existing parts to build
+on` and gives two lists, each under its heading and left out when it holds nothing:
+
+- `tools that already do it:` the project's commands and skills (`.claude/commands/<name>.md`,
+  `.claude/skills/<name>/SKILL.md`), the best three by default (`--tools N`). They come first, so a
+  skill that already does the work is seen before a script that only holds the same words.
+- `files to build on:` every other part, the best five by default (`--files N`).
+
+Each part is a line `- <path> (<the request's words it holds>)`. Then `decisions it may touch: <id>
+-> <home>` when there are any, and last the `impact_preview.py` line to run before changing a file.
+It holds at most 1600 characters. When nothing matches it prints nothing. `-C <dir>` runs in another
+checkout, and `--json` gives `tool`, `exit`, `source` (`project`, `overlap` or `none`), `router`,
+`parts` (`path`, `words`, `score`, `kind`: `tool` or `file`, the tools first), `decisions` (`id`,
+`home`) and `text`. Exit `0` whenever it answered, `2` when it cannot run (not a git work tree, bad
+arguments, a request file it cannot read). A reader that goes away before the answer is not an
+error.
+
+Where the answer comes from:
+
+- **The project's own router**, when the project has one: an executable file `.claude/router` at its
+  top. Nothing else declares it. It gets the request on stdin and runs at the project's top, under
+  `--timeout` (15 s, after which it and everything it started are killed; also when `router.py` is
+  ended by SIGTERM, SIGHUP or SIGINT, and on Linux the router itself, not what it started, when
+  `router.py` is killed outright). Up to 12 non-blank lines of what it prints, each cut at 200
+  characters, are the parts, in its order: a line whose first word is a command's or a skill's path
+  goes under the tools, the others under the files. When it is not executable, exits non-zero, runs
+  out of time, leaves a process holding its output or prints nothing, word overlap answers and the
+  block's second line says `the project's router failed: <why>; word overlap instead`. What it
+  printed on stderr is never in the block, since it can hold the request: its last line goes to
+  `router.py`'s own stderr.
+- **Word overlap** otherwise. The documents are the tracked files, without symbolic links, binary
+  files (a NUL in the first 4 KB), files over 512 KB, anything under `_archive/`, `archive/`,
+  `docs/handoff/`, `node_modules/` or `vendor/`, the workflow's own record at the project's top
+  (`session_notes.md`, `progress.json`, `IMPLEMENTATION_PLAN.md`, `consult_notes.md`), a Codex
+  adapter `.agents/skills/<name>/SKILL.md` whose `.claude/skills/<name>/SKILL.md` or
+  `.claude/commands/<name>.md` is tracked beside it, and a byte-identical copy of a document already
+  read (the same file name, size and bytes read; the first in path order is kept, so the engine's
+  `_project-template/` mirrors do not take a second slot). A file the distribution delivers (listed in
+  `.claude/distribution-manifest.json`, the manifest included) takes no file slot, being the estate's,
+  not the project's; a delivered skill or command still ranks as a tool. A document's words are its path's, split
+  on `/ _ - .` and at a lower-to-upper case change, and for a `SKILL.md` or a `.claude/commands/*.md`
+  its name and frontmatter description, for any other file its first 1500 characters. A word is a
+  lowercase run of letters and digits longer than one letter, not a stop word, an accented letter
+  read without its accent (`stránky` is `stranky`). Each request word a document holds adds
+  ln(N/df), doubled when the word is in its path; ties go by path. **It answers only when one listed
+  part holds at least two distinct words of the request**: a list resting on single shared words
+  steers nothing, so then nothing is printed.
+- **Governing decisions**, from `.claude/governing-decisions.json` (decision-guard's declaration): a
+  decision is listed when a request word of four letters or more is a word of its id or of one of
+  its homes' headings, shown with its first home (`path § heading`). When word overlap ran, a word
+  held by more than a tenth of the documents (`session`, `project`, `first`, `list` on the engine)
+  lists none. The operator's own words it records are not matched, because they are often about
+  something else; a superseded decision is not listed.
+
+Its limits, measured:
+
+- **Word overlap is a floor.** Literal words only, no synonyms and no word forms (`bucket` does not
+  match `buckets`). It is not the bar of the find-existing measurement of 2026-12-01
+  (syndicate-playbooks-examples' `docs/find-existing-goals-2026-12.md`), which ranked the commands
+  and skills alone by name and description: here the tools list ranks them by the whole project's
+  word counts, under the two-word rule. Measured on 2026-12-03 with that measurement's 20 goals (each
+  a request the operator typed, with the tool that already answered it; the fixture as read from
+  the engine's commit `0ffbc53c`): the expected tool was in `tools that already do it` for **14 of
+  20 over the engine's whole repository** (948 tracked files, a `_project-template/` path read as
+  its root mirror), and for 12 of 20 in the goals' own trees (`_project-template/` alone, 88 files;
+  the engine without it, 857), against the baseline's 14 of 20 in its top three. The two-word rule
+  costs 3 of those 12 and 1 of the 14: without it, 15 and 15. A project that knows its own map
+  better writes `.claude/router`.
+- It answered in 0.15 to 0.3 s on the engine and in 1.2 to 1.6 s on a project of about 9,200
+  tracked files, on every work request.
+- It never writes a file, judges nothing and opens no work: what to build on is the session's call.
+
+**At commit, the footprint comes by itself.** The commit guard (`.claude/hooks/pre-commit`) runs
+`impact_preview.py --staged` at every commit it lets through and prints the skills, documents and
+tests that cite a changed file but are not in the commit (advisory: it never refuses, and it gives
+up after `PRE_COMMIT_IMPACT_TIMEOUT` seconds, 20 by default).
+
 ## Run it
 
 ```bash
@@ -31,6 +121,13 @@ python3 .claude/skills/impact-preview/impact_preview.py --json -C <dir> <path>  
 `--cap N` (default 20) bounds the list of paths nothing names and each check's list of paths;
 `--folder-cap N` (default 8) bounds each path's suites that read its folder. Each says how many it
 withheld.
+
+The commit guard (`.claude/hooks/pre-commit`) also runs it, as `--staged --json`, at every commit it
+lets through, and prints under `impact-preview at commit (advisory):` the skills, documents and tests
+that cite a changed file and are not in the commit. It never refuses, and it is bounded by
+`PRE_COMMIT_IMPACT_TIMEOUT` (default 20 s). The guard's own section says what it leaves out: the
+project's record and the entry documents at the top, and a match by name alone where another file
+of that name is at least as near.
 
 What an argument stands for:
 
@@ -183,7 +280,8 @@ same bytes.
   pass it to a program that reads one named probe, and fixtures and messages that hold a folder.
 - **No project map and no project tools** in this version: what a project's own map or impact tool
   knows is not used (not until cad-designer's own impact tool is measured). The one tool it loads is
-  the distributed decision-guard, to judge the declaration as the commit guard will.
+  the distributed decision-guard, to judge the declaration as the commit guard will. This is
+  `impact_preview.py`; `router.py` runs the project's own `.claude/router` when there is one (above).
 - **Only the five checks above.** The guard's artifact and secret check on every added file, and a
   project's own checks in `.claude/hooks/pre-commit.d/`, run on every commit and are not listed.
 - It never writes a file, runs no check and opens no work.
