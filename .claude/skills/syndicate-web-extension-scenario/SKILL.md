@@ -1,6 +1,6 @@
 ---
 name: syndicate-web-extension-scenario
-description: Write a scenario that the Claude in Chrome extension follows step by step to show what a project's web interface does, while the operator records the screen with Game Bar. The scenario is written in the language the request names (otherwise in the request's own language). It quotes the page's labels exactly as the code renders them, is rehearsed by navigation only where the sign-in allows, and carries no secret and no text the project may not copy. It also prepares the recording's folder and file name outside git. Invoke when the operator asks for a demonstration, a walkthrough, a recorded tour or a scenario of a web interface "for the web extension", "for Claude in Chrome" or "to record", and before changing a scenario written by it.
+description: Write a scenario that the Claude in Chrome extension follows step by step to show what a project's web interface does, while the operator records the screen with Game Bar. The scenario is written in the language the request names (otherwise in the request's own language). It quotes the page's labels exactly as the code renders them, is rehearsed by navigation only where the sign-in allows, and carries no secret and no text the project may not copy. It also prepares the recording's folder and file name outside git, draws wireframes of each screen when the request asks for them (base images for delivery documentation), and runs a recorded take itself only when the operator asks. Invoke when the operator asks for a demonstration, a walkthrough, a recorded tour or a scenario of a web interface "for the web extension", "for Claude in Chrome" or "to record", and before changing a scenario written by it.
 ---
 
 # syndicate-web-extension-scenario
@@ -10,16 +10,20 @@ Chrome extension** (the extension). The extension follows a written scenario, an
 records the screen with **Game Bar**. This skill writes that scenario. The video is the record of the
 demonstration: the skill writes no work record beside the scenario, and no video enters git.
 
-The session **only writes**. It never drives the operator's browser or the extension, and it never
-sends anything to the live interface while it prepares (no question, no form, no click that changes
-state). Every real action belongs to the extension during the recording.
+While it prepares, the session **only writes**. It does not drive the operator's browser or the
+extension, and it sends nothing to the live interface (no question, no form, no click that changes
+state). Every real action belongs to the recorded take. The extension runs the take, or the session
+does when the operator asks it to (§ 8).
 
 It applies to any project that serves a web interface. A project without one has nothing to show this
 way.
 
 Generalized from mitt-sparks-gateway's dated hand-off of 2026-11-16 (a Czech demonstration scenario,
 its navigation-only rehearsal, and the five errors that rehearsal found). Agreed with the operator on
-2026-12-02, in the engine's session.
+2026-12-02, in the engine's session. Changed on 2026-12-03 from its first recorded use, in
+app-brm-manufacturing-products: a take the session runs (§ 8), the first take as the rehearsal where
+the sign-in blocks one (§ 4), restored fields, numbered takes, scrolling by script. Wireframes (§ 6)
+were added on the operator's word the same day.
 
 ## 1. Settle the request
 
@@ -36,6 +40,8 @@ Take these from the operator's request. Ask only about what it leaves open, in o
 | **The sign-in.** Who the demonstration signs in as, and whether the operator signs in before handing over the tab | the operator signs in, then hands over the tab |
 | **Time limits.** A window that ends, a quota, how long the real actions take | measured from the project's own records, never guessed (§ 4) |
 | **What the project's rules forbid copying** (release text, personal data, customer data, ground truth) | read the project's CLAUDE.md and access rules; when unsure, ask |
+| **Wireframes** of the screens the steps show, as base images for delivery documentation (§ 6) | none: drawn only when the request asks for them |
+| **Who runs the take**: the extension, or this session through the Claude in Chrome tools (§ 8) | the extension; the session only when the operator asks it to |
 
 If showing a page would send protected text to Anthropic through the extension (the extension reads
 pages as text or screenshots), or would put it in a video, that is the operator's decision **before**
@@ -84,7 +90,8 @@ this order:
   finish. *Go through* means scrolling top to bottom in steps of about three quarters of the screen,
   one after another, so that the video shows it. Click visible elements, so that the click shows on the
   video. The selectors at the end are for checking only. Quoted page text is exact, and `…` stands for
-  the part that varies.
+  the part that varies. Stay about 5 seconds on a page or document that fits on one screen, so that the
+  video shows it.
 - *Decisions already taken*, such as the operator allowing the extension to read a page, with the date.
 - *Recording.* The operator starts Game Bar (`Win+Alt+R`) on the browser window before step 1 and stops
   it after the last step. Game Bar records the window that was active when it started, so every step
@@ -94,7 +101,9 @@ this order:
 
 **Steps**, numbered without a break across short sections in the request's order. Each step starts
 with a bold title of two or three words and says:
-- what to click or type (the visible label, in quotes);
+- what to click or type (the visible label, in quotes). A step that types first selects any text the
+  field already holds (`Ctrl+A`) and types over it: an app can restore a field from an earlier take
+  (sessionStorage, a draft), and typing would add to it;
 - what to wait for (a heading, a line, the end state of each panel);
 - what to go through, naming the page's sections in order so that the extension misses none.
 
@@ -107,11 +116,16 @@ figures or answers taken from it.
 (wait at most a minute, reload once, then stop), an expired window or sign-in, work that does not finish
 within the limit, a real action ending in something other than an answer (that is a result too: do not
 repeat it), an expected choice that is not offered (the one fallback, and never another choice), a link
-that does not open where expected. The fallback is always "stop and tell the operator" when nothing
+that does not open where expected, a field that already holds text before a step types into it (select
+it all and type over it; if the page still shows what the earlier text produced, stop and tell the
+operator). The fallback is always "stop and tell the operator" when nothing
 safer exists.
 
 **Notes for the extension.** Selectors for every element a step clicks or checks, and how parts of the
 page that refresh themselves behave (look elements up again, because old references no longer hold).
+
+**Wireframes**, only when they were asked for (§ 6): a table of step numbers and wireframe files, under
+one line saying they are for documentation and change nothing in the steps.
 
 What never enters the file: a token, password, code or key; the address of a token; text the
 project's rules forbid copying (name it by its identifier, its topic, its position and at most four
@@ -134,8 +148,13 @@ interface. Words the operator wrote in the request stay as written.
    operator's browser. Rehearse what is reachable without it, or through the project's own test or
    simulated sign-in where one exists, at the address and with the access the project's rules allow.
    Steps behind a sign-in that cannot be rehearsed are named as not rehearsed.
-4. **Fix the scenario from what the rehearsal found**, and run it again until it passes.
-5. **Note it in the scenario**, as one line at the end of *Before you start*: which commit the labels
+4. **Where the sign-in blocks the rehearsal, the first take is the rehearsal.** A page that shows nothing
+   before sign-in leaves only the header, the navigation and the labels to rehearse, and a reading of
+   the code misses what only real data shows (a list that holds only the latest version, documents of
+   very different lengths, a state value). Say so in the hand-off. Correct the scenario, and the
+   wireframes when there are any, from what the first take found, commit it, and take again.
+5. **Fix the scenario from what the rehearsal found**, and run it again until it passes.
+6. **Note it in the scenario**, as one line at the end of *Before you start*: which commit the labels
    were checked against, the date of the rehearsal, which steps it covered and which it did not (real
    actions, steps behind a sign-in). The rehearsal's screenshots and output stay outside git. They are
    never taken of a page with protected text, answers or ground truth.
@@ -148,14 +167,49 @@ interface through the same server, it signs in as a separate simulated user, or 
 A video is too large for git and is never committed. The scenario names where it goes:
 
 - **Folder:** `%USERPROFILE%\Videos\Captures\<project>\` on the machine where the operator records.
-- **File:** `<YYYY-MM-DD>-<name>.mp4`, the same date and name as the scenario's folder.
+- **File:** `<YYYY-MM-DD>-<name>.mp4`, the same date and name as the scenario's folder. A later take
+  adds `-take2`, `-take3` before `.mp4`, so that no take overwrites another.
 
 When this session runs on that machine (WSL, with the Windows home under `/mnt/c/Users/<name>/`),
 create the folder (it holds nothing else). Otherwise name it in the scenario and in the report. The
 last step reminds the operator to stop Game Bar and move the capture to that folder under that name.
 Nothing about the video is written to the repository except its folder and file name in the scenario.
 
-## 6. Hand it over
+## 6. Wireframes, when the request asks for them
+
+A wireframe is a plain drawing of one screen the steps show: its regions in order, its headings,
+labels, buttons and fields, and a numbered mark on each element a step clicks or types into. It is a
+base image for documenting what was delivered, and it holds nothing from the live interface.
+
+- **One per screen.** A new page, a new tab or a panel that replaces most of the page is a new screen.
+  A step that only scrolls belongs to the screen it scrolls. A page longer than one drawing is drawn in
+  parts (`03a`, `03b`).
+- **Drawn from the code**, as § 2 reads it, never traced from a screenshot of the live interface.
+  Labels are the scenario's quotations, character for character, in the page language. What varies or
+  comes from data (a list's rows, a name, a count, an answer) is a grey bar or `…`, never live data,
+  personal data, answers or text the project may not copy.
+- **Marks.** A numbered circle on each element a step acts on, the number being the step's, and a
+  legend under the drawing: `<number>  <the step's bold title>`.
+- **Format.** SVG written as text: rectangles, lines and text in a generic sans-serif font, greys and one
+  accent colour for the marks. No script, no embedded or linked image, no `foreignObject`, no external
+  reference (font, style sheet, link), so it renders the same everywhere and carries only what is
+  drawn. Its `viewBox` is at most 1350 wide and 1600 high, the limit `docs-check` sets for a diagram, so
+  it can go into a document unchanged. It has a `<title>` naming the screen.
+- **Where.** `docs/handoff/<YYYY-MM-DD>-<name>/wireframes/<NN>-<screen>.svg`, where `NN` is the first
+  step that shows the screen. Each file starts with the record line as a comment:
+  `<!-- Dated record, hand-off, YYYY-MM-DD: wireframe of <screen> for <the demonstration>, drawn from
+  <commit>. Not kept current. -->`. The scenario's *Wireframes* section lists them (§ 3).
+- **Checked.** Run the checker on the folder:
+  `python3 .claude/skills/syndicate-web-extension-scenario/wireframe_check.py docs/handoff/<YYYY-MM-DD>-<name>/wireframes`.
+  It refuses a file that does not parse, a script, an image, a `foreignObject`, an external reference,
+  a missing record line or `<title>`, and a size over the limit (exit 1, each finding named). Its
+  labels are checked against the code with the scenario's (§ 4.1). Where the rehearsal reaches the
+  page, it compares the order of the regions and the marked elements with the drawing. After the first
+  take, redraw what the take showed differently.
+- **A raster copy**, for a document that cannot take SVG, is rendered from the SVG when that document
+  is written (the headless browser of § 4, at the `viewBox` size). The SVG stays the source.
+
+## 7. Hand it over
 
 Commit the scenario (the commit guard runs docs-check on it) and push. In the report give:
 - the scenario's path and commit, and a link to it on the origin;
@@ -163,12 +217,41 @@ Commit the scenario (the commit guard runs docs-check on it) and push. In the re
 - how to start: open the address and sign in if needed, start Game Bar on that window, open the
   extension's side panel in that tab, and give it the scenario (paste its text, or attach the file)
   with *"Follow this scenario exactly."*;
+- the wireframes' folder, when there are any;
 - what the rehearsal did not cover, and any decision still open from § 1.
+
+## 8. A take the session runs, when the operator asks
+
+The operator may ask this session to run a recorded take itself, through the Claude in Chrome tools,
+while they record (*"you go, extension is connected ... tell me when i can start recording"*). Only
+then, and only once the scenario is committed: never while preparing (§ 1 to § 6), and never on the
+session's own initiative.
+
+- **The same scenario, nothing else.** The steps as written, each real action sent once, *What to
+  avoid* and *If something goes wrong* as they stand. The decision of § 1 about protected text binds
+  the session as it binds the extension: the session reads pages the same way.
+- **Before.** Load the Claude in Chrome tools in one call and read the tab context. Open the address
+  in a new tab in the extension's own tab group. Check that the page shows the operator signed in as
+  themselves; never read, type or copy a token, password or code, and if the tab is signed out, ask
+  the operator to sign in there. Return the page to step 1's state (a field restored from an earlier
+  take cleared, the top of the page). Then tell the operator which window to record, say
+  *"start recording"*, and wait for their *"go"*.
+- **During.** Follow the steps in order. Click visible elements. Scroll by script rather than with the
+  wheel, because each wheel action returns a screenshot and a document of twenty screens becomes
+  expensive: `window.scrollBy({top: Math.round(innerHeight * 0.75), behavior: 'smooth'})` every 1.3 to
+  1.8 s until the end, which the video shows the same way. Stay about 5 seconds on a document of one
+  screen. A link with `target=_blank` opens a tab that is active in the same window, so Game Bar keeps
+  recording it. Trigger no browser dialog.
+- **After.** Tell the operator to stop recording and which file name the take gets (§ 5, `-take2` for
+  the second). Report in a few lines: the steps that ran, how each real action ended (the page's own
+  outcome names only), and what the page showed differently from the scenario. Those differences are
+  the corrections for the next take (§ 4).
 
 ## Never
 
 - Never drive the operator's browser or the extension, and never send anything to the live interface
-  while preparing.
+  while preparing. Run a take only when the operator asks (§ 8).
+- Never draw a wireframe from a screenshot of the live interface, or put live data in one.
 - Never put a secret, a tokened address, protected text, live answers or data in the scenario.
 - Never commit a video, a screenshot of a protected page, or rehearsal output.
 - Never automate a real sign-in or reuse the operator's session to rehearse.
