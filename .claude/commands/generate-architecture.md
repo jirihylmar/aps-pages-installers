@@ -70,7 +70,9 @@ what this repository manages*), the views are split by repository:
 
 - **The managing project's overview shows the family:** each governed member is one box (`part()`),
   and the overview's section of `docs/architecture/README.md` links that member's own
-  `docs/architecture/README.md`. The manager draws no member's parts.
+  `docs/architecture/README.md`. The manager draws no member's parts. A nested member that is a
+  repository of its own (relation `nested`) is a box the same way. Where a member has no readable
+  views yet, its part of the section says so and names the notice or task that asked for them.
 - **Each governed member draws its own views**, in its own repository, from its own code: this
   command, run in that member's checkout by the session that works in it (its own, or the manager's
   session of the theme that writes that member).
@@ -79,6 +81,20 @@ what this repository manages*), the views are split by repository:
 
 A governed member's README opens with the block naming its manager (`PROJECT_CHARTER.md`, *A
 governed member's README names its manager*); its Architecture section (Step 7) follows that block.
+
+---
+
+## When to redraw
+
+A view goes stale without any check failing: the generator's limits and `docs-check` measure whether
+it can be read, not whether it is still true. Redraw when a phase adds or retires a subsystem, an
+external system, an actor (an agent session among them), a managed repository or a delivery path, and
+whenever what is deployed changes. Where the views name files or facts the repository holds, have
+`generate.py` record them in `drawn-from.json` beside the views and a test of the project's own fail
+when they no longer match: syndicate-dashboard compares the hosts and cadences it drew with its
+contract, syndicate-playbooks-examples fails when a file a view names is gone. Measured 2026-12-02:
+the engine's views, drawn 2026-10-30, missed the message relay between projects added 2026-11-17 and
+the compaction step added 2026-12-02, and both checks passed.
 
 ---
 
@@ -167,7 +183,8 @@ and how much, which a reader cannot tell from the cloud resources alone; the ope
 *"where ai agents participate and how much are involved"*. Where the project builds and deploys in
 more than a step or two, its release is one of the processes: a swim lane with one lane per place a
 step runs (the workstation, a member host, a pipeline, the cloud, an agent session), each step
-labelled with how long it takes, from the build times `README.md` records, when the project records
+labelled with how long it takes, from the build times the project records (where the entry
+document's *Builds and how long* row points; `README.md`, as the charter asks), when it records
 them (`PROJECT_CHARTER.md` § 8, *What builds where, how long it takes, and where agents take part*;
 the entry document's *Builds and how long* and *Where agents take part* rows point at them). A
 project that records no times yet gets the lane without them.
@@ -614,4 +631,4 @@ if __name__ == "__main__":
 - `Cluster()` groups what belongs together (one account, one subsystem); at most four per view, and
   nested at most one deep.
 - `direction="LR"` suits a flow from left to right with few branches; `"TB"` suits layers.
-- The script is idempotent: run it as often as the architecture changes.
+- The script is idempotent: run it whenever *When to redraw* says.

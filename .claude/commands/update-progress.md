@@ -780,6 +780,8 @@ Then the sweeps:
    de-phased: phase/task numbering stays with the archived working material, never as load-bearing
    content in the surviving canonical doc. A kept dir is not among them: it is left as it is, never
    grounded or de-phased. Bounded to the phase's own files — this is a slice, not a tree-wide sweep.
+5. **Architecture views.** Where the project has `docs/architecture/`, redraw the views if the phase
+   changed what they show (`/generate-architecture`, *When to redraw*).
 
 This is the incremental half of repo hygiene; the periodic full pass is `/repo-hygiene`
 (triggered by the clock gate in `/start-session` Step 2.7).
