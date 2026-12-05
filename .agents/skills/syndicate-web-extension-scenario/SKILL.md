@@ -14,7 +14,8 @@ extension (Before you start, numbered steps, If something goes wrong, Notes for 
 check it against the code and rehearse every step that sends nothing in a headless browser that
 refuses all but GET and sign-in, never automating a real sign-in (where sign-in blocks it, the first
 take is the rehearsal); when the request asks, draw one SVG wireframe per screen from the code and check
-the folder with `wireframe_check.py`; name the recording folder
+the folder with `wireframe_check.py` (a copy with the real content only on the operator's word, beside
+the video, never in git); name the recording folder
 `%USERPROFILE%\Videos\Captures\<project>\` and file (`-take2` for a later take) outside git; commit and
 report. While preparing, never drive the operator's browser and never send anything to the live
 interface; run a recorded take only when the operator asks (§ 8). Never commit a video. Do not restate the procedure in Codex prose; the canonical file is the only text.

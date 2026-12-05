@@ -179,7 +179,8 @@ Nothing about the video is written to the repository except its folder and file 
 
 A wireframe is a plain drawing of one screen the steps show: its regions in order, its headings,
 labels, buttons and fields, and a numbered mark on each element a step clicks or types into. It is a
-base image for documenting what was delivered, and it holds nothing from the live interface.
+base image for documenting what was delivered, and it holds nothing from the live interface (the one
+exception, a copy that never enters git, is the last bullet).
 
 - **One per screen.** A new page, a new tab or a panel that replaces most of the page is a new screen.
   A step that only scrolls belongs to the screen it scrolls. A page longer than one drawing is drawn in
@@ -208,6 +209,18 @@ base image for documenting what was delivered, and it holds nothing from the liv
   take, redraw what the take showed differently.
 - **A raster copy**, for a document that cannot take SVG, is rendered from the SVG when that document
   is written (the headless browser of § 4, at the `viewBox` size). The SVG stays the source.
+- **A copy with the real content, on the operator's word, never in git.** Grey bars lose the sense of a
+  screen, so after a take the operator may ask for the screens as the take showed them: questions,
+  model and release names, outcomes, answers and tables. That copy goes only into the recording's
+  folder (§ 5), as `<YYYY-MM-DD>-<name>-wireframes-full\` beside the video, which already shows the
+  same content. It is drawn from the page itself, the position and text of each element read from the
+  page during or right after the take (or from the release file the page shows unchanged), never
+  traced from a screenshot. Personal data is hidden (an e-mail address as `…@…`), as is any token,
+  password or code. What the screen hides (a closed section, a panel's scrolled-off part) stays hidden.
+  It meets the format above and passes the checker, and its record line says it is a local copy beside
+  the video, never in git. The page data it was drawn from goes in the same folder, nowhere else. The
+  neutral set stays the one in git. Agreed with the operator on 2026-12-05, in mitt-sparks-gateway's
+  first recorded take: *"why are the wireframes anonymized, its not good, they loose sense"*.
 
 ## 7. Hand it over
 
@@ -251,7 +264,8 @@ session's own initiative.
 
 - Never drive the operator's browser or the extension, and never send anything to the live interface
   while preparing. Run a take only when the operator asks (§ 8).
-- Never draw a wireframe from a screenshot of the live interface, or put live data in one.
+- Never draw a wireframe from a screenshot of the live interface, or put live data in one that git
+  holds. The copy with the real content (§ 6) stays beside the video.
 - Never put a secret, a tokened address, protected text, live answers or data in the scenario.
 - Never commit a video, a screenshot of a protected page, or rehearsal output.
 - Never automate a real sign-in or reuse the operator's session to rehearse.
