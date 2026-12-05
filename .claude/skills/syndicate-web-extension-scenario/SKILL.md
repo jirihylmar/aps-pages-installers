@@ -118,7 +118,9 @@ within the limit, a real action ending in something other than an answer (that i
 repeat it), an expected choice that is not offered (the one fallback, and never another choice), a link
 that does not open where expected, a field that already holds text before a step types into it (select
 it all and type over it; if the page still shows what the earlier text produced, stop and tell the
-operator). The fallback is always "stop and tell the operator" when nothing
+operator), a tab already signed in when the steps begin with signing in (the operator may hand it over
+signed in on purpose: then the take starts at the step that checks the sign-in, and the steps before it
+are named as skipped, never repeated). The fallback is always "stop and tell the operator" when nothing
 safer exists.
 
 **Notes for the extension.** Selectors for every element a step clicks or checks, and how parts of the
@@ -175,6 +177,13 @@ create the folder (it holds nothing else). Otherwise name it in the scenario and
 last step reminds the operator to stop Game Bar and move the capture to that folder under that name.
 Nothing about the video is written to the repository except its folder and file name in the scenario.
 
+Game Bar saves the capture in the captures folder itself, named after the window's title and the start
+time (`<page title> - Google Chrome <YYYY-MM-DD> <HH-MM-SS>.mp4`). After a take the session runs (§ 8),
+on the machine where it was recorded, the session moves it under the name above and writes an info text
+beside it, `<YYYY-MM-DD>-<name>.txt`: the file, the time, the address and version, the scenario and
+its commit, what the video shows step by step, how each real action ended (the page's outcome names),
+the differences from the scenario, and the wireframes beside it, if any. It names no secret.
+
 ## 6. Wireframes, when the request asks for them
 
 A wireframe is a plain drawing of one screen the steps show: its regions in order, its headings,
@@ -222,6 +231,24 @@ exception, a copy that never enters git, is the last bullet).
   neutral set stays the one in git. Agreed with the operator on 2026-12-05, in mitt-sparks-gateway's
   first recorded take: *"why are the wireframes anonymized, its not good, they loose sense"*.
 
+  How it is made, from both takes of 2026-12-05 (mitt-sparks-gateway, mitt-sparks-monitor):
+  1. **Collect while the take's state is there**, right after it and while the operator is still signed
+     in: a session can sign out within the hour, and a sign-in page cannot be drawn again without a new
+     sign-in (use the neutral drawing for it, and say so). Paste `real_content_extract.js` into the page
+     once (a single-page app keeps it across its routes), set each page to the state the take showed (a
+     list expanded, a box opened), and call `__ex(null, [[selector, step], ...], null, null, [[anchor,
+     selector], ...])` per page, keeping the results in a page variable. Keep each call short: a heavy
+     page times out a script after about 45 s. A page the gateway shows unchanged from a release file
+     can be drawn from that file in a local headless browser instead.
+  2. **One download**, with the operator's word first (the file's name, source and size): the collected
+     data as one JSON file. The tool's output is cut at about a thousand characters, a page's security
+     policy may block `eval`, and a sandboxed frame blocks storage, so nothing larger passes any other way.
+  3. **Draw** with `real_content.py PLAN.json DATA.json OUT_DIR` (the plan names each screen, its page,
+     its vertical range by anchor and its step titles; the tool's header has the format), then run
+     `wireframe_check.py` on the folder and look at two or three of them rendered.
+  4. **Move** the drawings and the data into `<YYYY-MM-DD>-<name>-wireframes-full\`, add them to the
+     info text (§ 5), and delete every other copy of the data.
+
 ## 7. Hand it over
 
 Commit the scenario (the commit guard runs docs-check on it) and push. In the report give:
@@ -246,7 +273,11 @@ session's own initiative.
 - **Before.** Load the Claude in Chrome tools in one call and read the tab context. Open the address
   in a new tab in the extension's own tab group. Check that the page shows the operator signed in as
   themselves; never read, type or copy a token, password or code, and if the tab is signed out, ask
-  the operator to sign in there. Return the page to step 1's state (a field restored from an earlier
+  the operator to sign in there; if the operator hands it over signed in on purpose, start at the step
+  that checks the sign-in and say so. A decision the scenario leaves open (§ 1, protected text or
+  live data in the video) is put to the operator now, before *"start recording"*, never at *"go"*. When
+  the scenario's origin cannot be reached, read it from a checkout of the project and name its commit.
+  Return the page to step 1's state (a field restored from an earlier
   take cleared, the top of the page). Then tell the operator which window to record, say
   *"start recording"*, and wait for their *"go"*.
 - **During.** Follow the steps in order. Click visible elements. Scroll by script rather than with the
@@ -258,7 +289,11 @@ session's own initiative.
 - **After.** Tell the operator to stop recording and which file name the take gets (§ 5, `-take2` for
   the second). Report in a few lines: the steps that ran, how each real action ended (the page's own
   outcome names only), and what the page showed differently from the scenario. Those differences are
-  the corrections for the next take (§ 4).
+  the corrections for the next take (§ 4). Then move the capture and write its info text (§ 5).
+- **How to click.** A page that refreshes itself invalidates element references: find the element
+  again, or click its rectangle's centre converted to the screenshot's coordinates
+  (`x * <screenshot width> / innerWidth`). To clear a field, triple-click it and type, and check its
+  value by script before anything is sent: `Ctrl+A` sent as keys once typed a stray letter.
 
 ## Never
 
