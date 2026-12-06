@@ -6,8 +6,18 @@ which existing parts a request should build on before designing, and the impact 
 at a file's first edit, after the design was done (the engine's phase 253, from the operator's word
 "of course you need to add and correct it with ALL PROJECTS"). This tool answers that question for
 any project, from a request in plain words, so a hook can show the answer at every work request
-without anyone remembering to ask. It is advisory: it never writes a file, and nothing depends on
-its answer.
+without anyone remembering to ask. It is advisory: nothing depends on its answer, and it writes no
+file but its own record, and that only when asked (RECORD below).
+
+WHY IT NEVER ANSWERS EMPTY WHEN SOMETHING RANKED, AND WHY IT RECORDS. On 2026-12-05 cad-designer's
+station ran a router in 3 of 3 lanes and it steered none of them (its finding, mailbox commit
+c6f9c2d2, the engine's phase 262): each answer was "nothing covers this" and dropped the ranking, in
+which the right parts sat; the goals were written as process ("prototype ... by the operator's
+instructions ... task 33.65"), and re-phrased as a capability the same router answered; and nothing
+compared what the router named with what the change then edited or imported. So below the bar it
+shows the best few as near misses (NEAR), it says when a request reads as process rather than as a
+capability (SHAPE), and with --record it keeps what it named, which the commit guard compares with
+the commit (RECORD).
 
 WHY IT READS THE MEMBERS. The same day the operator: "we never, or almost never start sessions in
 subbordinate repositories if they have their orchestrator". Measured on vsb-157: mitt-sparks-
@@ -18,7 +28,7 @@ that read only the session's own repository never ranked the files the work was 
 documents are this repository's and its members' (MEMBERS below), and nothing of a member runs.
 
 USAGE
-  python3 -I router.py [-C DIR] [--json] [--tools N] [--files N] [--timeout S] (--goal TEXT | --goal-file FILE)
+  python3 -I router.py [-C DIR] [--json] [--tools N] [--files N] [--timeout S] [--record] (--goal TEXT | --goal-file FILE)
   python3 -I router.py [-C DIR] --members
     --goal-file -   reads the request from stdin
     --tools N       how many skills and commands word overlap lists (default 3)
@@ -26,6 +36,25 @@ USAGE
     --timeout S     how long the project's own router may take, in seconds (default 15)
     --members       prints where this repository's members are on this host, as one JSON object
                     (MEMBERS below), and nothing else: no request is read and nothing is ranked
+    --record        keeps what the answer named (RECORD below); so does SYNDICATE_ROUTER_RECORD=1 in
+                    the environment, which the estate's session hooks set (an older router.py ignores it)
+
+NEAR. When word overlap answers nothing because no part holds two distinct words of the request, and
+  the request holds at least NEAR_REQUEST_WORDS distinct words, the best NEAR parts that hold one are
+  shown under "near misses, below the bar ...:" instead of an empty answer, tools first. --json gives
+  them as "near" (the shape of "parts"); "parts" stays empty and "source" stays "none".
+SHAPE. When at least PROCESS_MIN of the request's distinct words, and
+  PROCESS_SHARE of them, are words of how the work is run (PROCESS: prototype, operator, task, lane,
+  round, locally, a bare number such as a task id ...) rather than of what it builds, one line under
+  the first says so and asks for the capability in one sentence, whether or not anything cleared the
+  bar: a process goal clears it on process words (operator, task, run), which steers nothing. --json gives it as "shape": {"process": [words],
+  "share": n} or null.
+RECORD. With --record (or SYNDICATE_ROUTER_RECORD=1) an answer that named anything (parts or near
+  misses) is added to <git common dir>/syndicate-router-record.json, the last RECORD_KEEP answers, each
+  {"at" (UTC, ISO 8601), "epoch", "goal" (its first RECORD_GOAL characters), "source", "parts",
+  "near" (paths)}, written whole and renamed into place. A record it cannot write is said on stderr and
+  changes nothing else. The commit guard reads the newest one (.claude/hooks/pre-commit, its section
+  "router at commit").
 
 THE ANSWER is two lists: "tools that already do it:", the project's commands and skills
 (.claude/commands/<name>.md and .claude/skills/<name>/SKILL.md, under any folder, the members' too),
@@ -162,6 +191,13 @@ BINARY_PROBE = 4096          # a NUL in this many first bytes makes a file binar
 FIRST_CHARS = 1500           # characters of an ordinary file that count
 LINE_WORDS = 6               # matched words shown on a part's line
 MIN_WORDS = 2                # distinct request words one listed part must hold for an overlap answer
+NEAR = 3                     # near misses shown when nothing clears the bar
+NEAR_REQUEST_WORDS = 3       # distinct words a request needs before near misses are shown
+PROCESS_MIN = 3              # process words a request needs before the shape line is shown
+PROCESS_SHARE = 0.4          # and their share of its distinct words
+RECORD_NAME = "syndicate-router-record.json"
+RECORD_KEEP = 8              # answers kept in the record
+RECORD_GOAL = 300            # characters of the request kept
 DECISION_WORD_MIN = 4        # a request word this long or longer can touch a decision
 DECISION_DF_MAX = 0.1        # a word held by more than this share of the documents touches none
 DECISIONS_CAP = 400          # characters of the decisions line
@@ -189,6 +225,18 @@ HEAD = "router, request (%s; advisory): existing parts to build on"
 LABEL_PROJECT = "the project's own router .claude/router"
 LABEL_OVERLAP = "word overlap"
 TOOLS_HEAD = "tools that already do it:"
+NEAR_HEAD = ("near misses, below the bar (nothing holds two words of the request; each holds one,"
+             " read them before building new):")
+SHAPE_LINE = ("the request reads as how the work is run (%s), not as what it builds: state the goal as"
+              " the capability, in one sentence, and route it again")
+# Words of how work is run rather than of what it builds (cad-designer's lane goals, 2026-12-05). A bare
+# number (a task id such as 33.65) counts too. Kept short: a word here is never a capability anywhere.
+PROCESS = set("""
+prototype prototypes prototyping operator operators instruction instructions task tasks phase phases
+lane lanes round rounds session sessions locally approved approval run runs step steps draft drafts
+handoff ticket tickets sprint iteration iterations pilot poc spike trial attempt outside per wip todo
+followup follow
+""".split())
 FILES_HEAD = "files to build on:"
 TAIL = "Before changing a file: python3 .claude/skills/impact-preview/impact_preview.py <path>"
 # When a member's file is listed: impact_preview.py run here on it finds nothing, which reads as an
@@ -864,6 +912,62 @@ def decisions(top, request, df=None, n=0):
     return out
 
 
+def shape(request):
+    """{"process": [words], "share": n} when the request reads as process (SHAPE), else None."""
+    q = sorted(set(words(request)))
+    if not q:
+        return None
+    proc = [w for w in q if w in PROCESS or w.isdigit()]
+    share = len(proc) / len(q)
+    if len(proc) >= PROCESS_MIN and share >= PROCESS_SHARE:
+        return {"process": proc, "share": round(share, 2)}
+    return None
+
+
+def git_common_dir(top):
+    try:
+        p = subprocess.run(["git", "-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    d = p.stdout.decode("utf-8", "surrogateescape").strip()
+    return d if p.returncode == 0 and d and os.path.isdir(d) else None
+
+
+def record(top, request, res):
+    """RECORD: add this answer to the git common dir's record; a failure is said on stderr only."""
+    if not res["parts"] and not res["near"]:
+        return
+    d = git_common_dir(top)
+    if not d:
+        write(sys.stderr, "%s: no record kept: the git directory was not found\n" % PROG)
+        return
+    path = os.path.join(d, RECORD_NAME)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+        old = old.get("answers") if isinstance(old, dict) else None
+    except (OSError, ValueError):
+        old = None
+    now = time.time()
+    entry = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "epoch": int(now),
+             "goal": " ".join(request.split())[:RECORD_GOAL], "source": res["source"],
+             "parts": [p["path"] for p in res["parts"]], "near": [p["path"] for p in res["near"]]}
+    answers = ([a for a in old if isinstance(a, dict)] if isinstance(old, list) else []) + [entry]
+    tmp = path + ".%d.tmp" % os.getpid()
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"tool": PROG, "answers": answers[-RECORD_KEEP:]}, fh, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError as exc:
+        write(sys.stderr, "%s: no record kept: %s\n" % (PROG, exc.strerror or exc))
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
 def cut(text, cap):
     return text if len(text) <= cap else text[:cap - 3].rstrip() + "..."
 
@@ -880,15 +984,16 @@ def of_member(path, members):
     return any(m["found"] and m["nested"] and path.startswith(m["shown"]) for m in members)
 
 
-def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL):
+def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL, near=()):
     """The block a session sees: at most TEXT_CAP characters, the first line HEAD exactly, the tools
     list before the files list, then what the members' budget and time left unread; past the cap the
     last files, then the last tools, are withheld."""
     head = [HEAD % label] + ([note] if note else [])
     items = []
-    for p in parts:
+    for p in list(parts) + list(near):
         shown = ", ".join(p["words"][:LINE_WORDS])
-        items.append((p["kind"], cut("- %s (%s)" % (p["path"], shown) if shown else "- %s" % p["path"], 240)))
+        items.append(("near" if near and p in near else p["kind"],
+                      cut("- %s (%s)" % (p["path"], shown) if shown else "- %s" % p["path"], 240)))
     dec = []
     if decided:
         dec = [cut("decisions it may touch: " + "; ".join("%s -> %s" % (d["id"], d["home"]) for d in decided),
@@ -898,7 +1003,7 @@ def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL):
     keep = len(items)
     while True:
         body = []
-        for kind, title in (("tool", TOOLS_HEAD), ("file", FILES_HEAD)):
+        for kind, title in (("tool", TOOLS_HEAD), ("file", FILES_HEAD), ("near", NEAR_HEAD)):
             mine = [l for k, l in items[:keep] if k == kind]
             gone = sum(1 for k, _ in items[keep:] if k == kind)
             if mine or gone:
@@ -912,8 +1017,8 @@ def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL):
 def route(args, cwd):
     top = project_top(cwd)
     request = args.request
-    res = {"tool": PROG, "exit": 0, "source": "none", "router": None, "parts": [], "decisions": [],
-           "members": [], "text": ""}
+    res = {"tool": PROG, "exit": 0, "source": "none", "router": None, "parts": [], "near": [],
+           "shape": None, "decisions": [], "members": [], "text": ""}
     if not request.strip():
         return res
     clock = Clock()
@@ -932,6 +1037,9 @@ def route(args, cwd):
         unread_members = clock.unread
         parts = tools + files
         if not any(len(p["words"]) >= MIN_WORDS for p in parts):
+            if len(set(words(request))) >= NEAR_REQUEST_WORDS:   # NEAR: below the bar, never empty
+                ranked = sorted(parts, key=lambda p: -p["score"])[:NEAR]
+                res["near"] = [p for p in ranked if p["kind"] == "tool"] + [p for p in ranked if p["kind"] == "file"]
             parts = []                      # single shared words only: no answer
         label = LABEL_OVERLAP
         if parts:
@@ -940,12 +1048,18 @@ def route(args, cwd):
             note = "the project's router failed: %s; word overlap instead" % cut(why, NOTE_CAP)
     res["parts"] = parts
     res["decisions"] = decisions(top, request, df, n)
-    if parts:
+    res["shape"] = shape(request)
+    if res["shape"]:
+        line = SHAPE_LINE % ", ".join(res["shape"]["process"][:8])
+        note = line if not note else note + "\n" + line
+    if parts or res["near"] or res["shape"]:
         nested = [dict(m, shown=shown_prefix(top, m["checkout"])) for m in members if m["found"] and m["nested"]]
-        tail = TAIL_MEMBER if any(of_member(p["path"], nested) for p in parts) else TAIL
-        res["text"] = compose(label, note, parts, res["decisions"], unread, unread_members, tail)
+        tail = TAIL_MEMBER if any(of_member(p["path"], nested) for p in parts + res["near"]) else TAIL
+        res["text"] = compose(label, note, parts, res["decisions"], unread, unread_members, tail, res["near"])
     elif note:
         write(sys.stderr, "%s: %s, which found nothing\n" % (PROG, note))
+    if args.record:
+        record(top, request, res)
     return res
 
 
@@ -995,6 +1109,8 @@ def main(argv=None):
     ap.add_argument("--tools", type=int, default=TOOLS,
                     help="how many skills and commands word overlap lists (default 3)")
     ap.add_argument("--files", type=int, default=FILES, help="how many other files word overlap lists (default 5)")
+    ap.add_argument("--record", action="store_true",
+                    help="keep what the answer named in the git directory, for the commit guard")
     ap.add_argument("--timeout", type=float, default=TIMEOUT,
                     help="seconds the project's own router may take (default 15)")
     args = ap.parse_args(argv)
@@ -1011,6 +1127,7 @@ def main(argv=None):
             write(sys.stdout, json.dumps(res, ensure_ascii=False) + "\n")
             return 0
         args.request = read_request(args)
+        args.record = args.record or os.environ.get("SYNDICATE_ROUTER_RECORD", "") == "1"
         res = route(args, os.path.abspath(args.cwd))
     except CannotRun as exc:
         why = " ".join(str(exc).split())
@@ -1018,7 +1135,8 @@ def main(argv=None):
             write(sys.stdout, json.dumps({"tool": PROG, "exit": 2, "error": why, "members": []}) + "\n")
         elif args.json:
             write(sys.stdout, json.dumps({"tool": PROG, "exit": 2, "error": why, "source": "none",
-                                          "router": None, "parts": [], "decisions": [], "members": [],
+                                          "router": None, "parts": [], "near": [], "shape": None,
+                                          "decisions": [], "members": [],
                                           "text": ""}) + "\n")
         write(sys.stderr, "%s: cannot run: %s\n" % (PROG, why))
         return 2

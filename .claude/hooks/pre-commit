@@ -881,6 +881,23 @@ fi
 # of names built from it, took 3 ms on the engine (948 files) and 20 ms on a synthetic repository of
 # 20,000.
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# router at commit - ADVISORY, inside the same step and bound, after the impact lines. Where the newest
+# answer in <git common dir>/syndicate-router-record.json (router.py --record; the estate's session
+# hooks set SYNDICATE_ROUTER_RECORD=1 at every work request and helper brief) is at most 12 hours old
+# and named parts (the answer's, or its near misses), and this commit changes something other than the
+# record and entry documents, one line is printed when the commit edits none of the named files and no
+# line it adds names one (its path, its file name, folder/stem or folder.stem as an import writes it,
+# a skill's or command's name):
+#   router at commit (advisory): the router named <up to 3 paths> for "<the goal, 60 characters>"
+#     (<N> min ago); this commit neither edits nor names any of them. Say in the commit or the lane
+#     record what it extends, or why it builds new
+# Why: cad-designer's station ran the router in 3 of 3 lanes on 2026-12-05 and it steered none of them;
+# one lane's plan promised to reuse the railing pieces and clearance helpers, and its code imported none
+# of them and wrote its own, while every gate passed because the router's record existed (mailbox
+# commit c6f9c2d2, engine phase 262). Nothing compared what was named with what was built. It never
+# refuses: building new is often right, and the line asks only that the reason be said. Nothing is
+# printed when there is no record, it cannot be read, it is older, or the commit builds on a named part.
 IMPACT_PREVIEW=".claude/skills/impact-preview/impact_preview.py"
 IMPACT_OWN=".claude/impact"
 if [ -f "$IMPACT_PREVIEW" ] || [ -f "$IMPACT_OWN" ]; then
@@ -1084,12 +1101,85 @@ def default(tool, limit):
     if n > CAP:
         print(FULL)
 
+ROUTER_RECORD = "syndicate-router-record.json"
+ROUTER_AGE = 12 * 3600       # a router answer older than this steers no commit
+ROUTER_HEAD = "router at commit (advisory):"
+ROUTER_SHOWN = 3
+
+def anchors(p):
+    """The texts that show a commit builds on the named path p: the path, its file name, its module path
+    (folder.stem and folder/stem), and for a skill or a command its name."""
+    parts = [x for x in p.split("/") if x not in ("", ".")]
+    out = {p, parts[-1]}
+    stem = os.path.splitext(parts[-1])[0]
+    if len(parts) >= 2 and len(stem) >= 3:
+        out |= {parts[-2] + "/" + stem, parts[-2] + "." + stem}
+    elif len(stem) >= 6:
+        out.add(stem)
+    n, u = unit(p)
+    if u.startswith("skill "):
+        out.add(n)
+    return {x for x in out if len(x) >= 4 and x not in ("SKILL.md", "README.md", "__init__.py")}
+
+def router_loop(limit, base):
+    """One line when the newest router answer (router.py --record, within ROUTER_AGE) named parts and this
+    commit neither edits any of them nor names one in a line it adds."""
+    start = time.monotonic()
+    try:
+        r = bounded(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], None, limit)
+        d = r[1].decode("utf-8", "surrogateescape").strip() if r and r[0] == 0 else ""
+        with open(os.path.join(d, ROUTER_RECORD), encoding="utf-8") as fh:
+            answers = json.load(fh).get("answers")
+        a = answers[-1]
+        named = [x for x in list(a.get("parts") or []) + list(a.get("near") or []) if isinstance(x, str)]
+        age = time.time() - float(a.get("epoch"))
+    except Exception:
+        return
+    if not named or not (0 <= age <= ROUTER_AGE):
+        return
+    left = limit - (time.monotonic() - start)
+    r = bounded(["git", "-c", "core.quotePath=false", "diff", "--cached", "--no-renames", "--no-color",
+                 "--unified=0", base, "--"], None, left) if left > 0 else None
+    if not r or r[0] != 0:
+        return
+    changed, added = set(), []
+    for line in r[1].decode("utf-8", "replace").splitlines():
+        if line.startswith("+++ b/"):
+            changed.add(line[6:])
+        elif line.startswith("--- a/"):
+            changed.add(line[6:])
+        elif line.startswith("+") and not line.startswith("+++"):
+            added.append(line[1:])
+    work = [c for c in changed if c not in RECORD]
+    if not work:
+        return
+    text = "\n".join(added)
+    for x in named:
+        if (x[2:] if x.startswith("./") else x) in changed or any(t in text for t in anchors(x)):
+            return
+    goal = " ".join(str(a.get("goal") or "").split())
+    goal = goal if len(goal) <= 60 else goal[:57].rstrip() + "..."
+    shown_named = ", ".join(shown(x) for x in named[:ROUTER_SHOWN]) + (
+        " and %d more" % (len(named) - ROUTER_SHOWN) if len(named) > ROUTER_SHOWN else "")
+    print('%s the router named %s for "%s" (%d min ago); this commit neither edits nor names any of them.'
+          ' Say in the commit or the lane record what it extends, or why it builds new'
+          % (ROUTER_HEAD, shown_named, shown(goal), int(age // 60)))
+
 def main():
     tool, limit, base = sys.argv[1], min(int(sys.argv[2]), 3600) or 20, sys.argv[3]
-    if own_answer(limit, base):
-        return
-    if os.path.isfile(tool):
-        default(tool, limit)
+    start = time.monotonic()
+    try:
+        if own_answer(limit, base):
+            return
+        if os.path.isfile(tool):
+            default(tool, limit)
+    finally:
+        left = limit - (time.monotonic() - start)
+        if left > 0:
+            try:
+                router_loop(left, base)
+            except Exception:
+                pass
 
 try:
     main()

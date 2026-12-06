@@ -15,12 +15,16 @@ python3 .claude/skills/impact-preview/impact_preview.py --diff origin/main # the
 python3 -I .claude/skills/impact-preview/router.py --goal "the request"  # before the design: the parts to build on
 ```
 
-Both are advisory: they write nothing, change no check, and exit `0` unless their input cannot be
-read (`2`). `router.py` runs the project's own `.claude/router` when there is one, else word
+Both are advisory: they change no check and exit `0` unless their input cannot be read (`2`); they
+write nothing but the router's own record, kept only with `--record` (or `SYNDICATE_ROUTER_RECORD=1`)
+for the commit guard's `router at commit` line. `router.py` runs the project's own `.claude/router` when there is one, else word
 overlap over the tracked files of the project and of the members its `progress.json` `relations`
 block declares and this host holds (`router.py --members` says where they are; nothing of a member
 is run), and answers in two lists: `tools that already do it:` (the commands and skills) before
-`files to build on:`, and nothing when no part holds two of the request's words. `impact_preview.py` finds what cites a path or name literally, and
+`files to build on:`; when no part holds two of the request's words, the best three as `near misses,
+below the bar`, and a line when the request reads as process rather than as a capability. State a
+request, a brief or a lane's goal as the capability, in one sentence. Run the preview twice: advisory
+at the plan, on the planned paths, and complete at the end, on what changed. `impact_preview.py` finds what cites a path or name literally, and
 test suites that appear to read a path's folder through a glob or the folder's name: a heuristic,
 whose measured precision the canonical SKILL.md gives. Do not reproduce their lookups in Codex
 prose; this adapter and Claude run the same tools.

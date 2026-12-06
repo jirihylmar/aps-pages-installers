@@ -55,6 +55,37 @@ files were read) and `text`. Exit `0` whenever it answered, `2` when it cannot r
 tree, bad arguments, a request file it cannot read). A reader that goes away before the answer is
 not an error.
 
+**Below the bar it is never empty, and a process goal is named.** When no part holds two distinct
+words of a request of at least three words, the best three parts that hold one are shown under `near
+misses, below the bar (...)` (`--json`: `near`; `parts` stays empty, `source` stays `none`). When at
+least three of a request's words, and two fifths of them, are words of how the work is run
+(`prototype`, `operator`, `task`, `lane`, `round`, `locally`, `approved`, a bare number such as a task
+id) rather than of what it builds, a line under the first says so and asks for the capability in one
+sentence (`--json`: `shape`). Measured on cad-designer's three station lanes of 2026-12-05 (mailbox
+commit c6f9c2d2, the engine's phase 262): each recorded "nothing covers this", which dropped the
+ranking where the right parts sat, and the sessions found them by hand in surveys of 15 and 31
+minutes; a goal written as "Prototype of the drawing's layout logic ... by the operator's
+instructions ... (task 33.65)" found nothing, and "arrange views, sections and details on drawing
+sheets and dimension them" found the drawing composer first.
+
+**State the goal as the capability.** Whoever writes a request, a helper's brief or a lane's goal
+writes what the code will be able to do when it is done, in one sentence, before the process around
+it (who asked, which task, where it runs). The router ranks words, and process words match the
+project's process files, not its parts.
+
+**What it named is kept, and the commit is compared with it.** With `--record` (or
+`SYNDICATE_ROUTER_RECORD=1`, which the estate's session hooks set at every work request and helper
+brief) an answer that named anything is added to `<git common dir>/syndicate-router-record.json`, the
+last eight. The commit guard reads the newest one up to 12 hours old and prints one advisory line,
+`router at commit (advisory): the router named ... ; this commit neither edits nor names any of
+them`, when the commit changes something besides the record and edits none of the named files and no
+line it adds names one (its path, file name, `folder/stem` or `folder.stem`, a skill's name). It never
+refuses: building new is often right, and the line asks that the reason be said, in the commit or the
+lane's record ("extends X", "builds new because ..."). It exists because one lane's plan promised to
+reuse the railing pieces and clearance helpers, its code imported none of them, and every gate passed
+since the router's record existed. A project that runs its own lanes runs `router.py --record --goal
+"<the capability>"` at a lane's start.
+
 Where the answer comes from:
 
 - **The project's own router**, when the project has one: an executable file `.claude/router` at its
@@ -168,7 +199,7 @@ Its limits, measured:
   0.54 to 0.58 s of CPU time (2026-12-03). With five members whose git never answers (a
   configuration include that is a FIFO), `--members` answered in 2.0 s; with two whose index is a
   FIFO, the answer came in 3.0 s and the member after them was read (the suite's section 12).
-- It never writes a file, judges nothing and opens no work: what to build on is the session's call.
+- It writes no file but its own record, and that only with `--record`; it judges nothing and opens no work: what to build on is the session's call.
 
 **At commit, the footprint comes by itself.** The commit guard (`.claude/hooks/pre-commit`) runs
 `impact_preview.py --staged` at every commit it lets through and prints how many skills, documents
@@ -185,6 +216,22 @@ footprint that guard would have printed, over every commit the call made there. 
 project's own `impact_preview.py` over the member's checkout with `--checker-top` (below), so nothing
 of the member runs. The project is the one the session started in: a `cd` into a member does not
 make the member's router, impact-preview or anything else of it the session's.
+
+## Two previews, not one
+
+The preview is asked twice, and they answer different questions:
+
+1. **At the plan, advisory.** Once the design names the files it will change, before any is changed:
+   `impact_preview.py <the planned paths>` (a path that does not exist yet is read as a name). Its
+   answer moves the other places into the plan, while that is still cheap.
+2. **At the end, complete.** `--staged` or `--diff <base>` on what was actually changed, which the
+   commit guard also prints by itself. This one can be recorded as the lane's evidence.
+
+A project's gate that accepts only the complete one, as a merge gate that wants every changed file
+listed, must not take it for the first. Measured in cad-designer's lanes of 2026-12-05: the preview
+was recorded at hand-over, two minutes after the work was green, and the breakage it would have named
+(a second stairs scope touching 10 shared test files) came as 29 failures at the end and 12 more at
+the merge the next morning.
 
 ## Run it
 
