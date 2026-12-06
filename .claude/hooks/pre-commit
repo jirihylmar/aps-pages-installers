@@ -898,6 +898,9 @@ fi
 # commit c6f9c2d2, engine phase 262). Nothing compared what was named with what was built. It never
 # refuses: building new is often right, and the line asks only that the reason be said. Nothing is
 # printed when there is no record, it cannot be read, it is older, or the commit builds on a named part.
+# Either way the commit's outcome is added to that answer's "commits" ({"epoch", "built_on", "paths"}),
+# which `router.py --ledger` sums and /update-progress reports at a session's close (phase 263: whether
+# the router was used, not only run).
 IMPACT_PREVIEW=".claude/skills/impact-preview/impact_preview.py"
 IMPACT_OWN=".claude/impact"
 if [ -f "$IMPACT_PREVIEW" ] || [ -f "$IMPACT_OWN" ]; then
@@ -1128,8 +1131,10 @@ def router_loop(limit, base):
     try:
         r = bounded(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], None, limit)
         d = r[1].decode("utf-8", "surrogateescape").strip() if r and r[0] == 0 else ""
-        with open(os.path.join(d, ROUTER_RECORD), encoding="utf-8") as fh:
-            answers = json.load(fh).get("answers")
+        path = os.path.join(d, ROUTER_RECORD)
+        with open(path, encoding="utf-8") as fh:
+            whole = json.load(fh)
+        answers = whole.get("answers")
         a = answers[-1]
         named = [x for x in list(a.get("parts") or []) + list(a.get("near") or []) if isinstance(x, str)]
         age = time.time() - float(a.get("epoch"))
@@ -1154,9 +1159,18 @@ def router_loop(limit, base):
     if not work:
         return
     text = "\n".join(added)
-    for x in named:
-        if (x[2:] if x.startswith("./") else x) in changed or any(t in text for t in anchors(x)):
-            return
+    built = any((x[2:] if x.startswith("./") else x) in changed or any(t in text for t in anchors(x))
+                for x in named)
+    try:   # the ledger (router.py --ledger): whether this commit built on what the answer named
+        a.setdefault("commits", []).append({"epoch": int(time.time()), "built_on": built, "paths": len(work)})
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(whole, fh, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+    if built:
+        return
     goal = " ".join(str(a.get("goal") or "").split())
     goal = goal if len(goal) <= 60 else goal[:57].rstrip() + "..."
     shown_named = ", ".join(shown(x) for x in named[:ROUTER_SHOWN]) + (

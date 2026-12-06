@@ -22,7 +22,9 @@ Preserve these boundaries:
   itself a reason to yield.
 - In `TASK_BOUNDARY`, run the task verification, documentation (Steps 2a and 7, recorded as
   `docs:` in `verify_result`), the operations step (Step 7a, recorded as `ops:` beside it:
-  `PROJECT_CHARTER.md` § 8, *Token-heavy development, token-light operation*), progress and publication steps, announce the result in one concise
+  `PROJECT_CHARTER.md` § 8, *Token-heavy development, token-light operation*), the router step
+  (Step 7b: what the task added is reachable, or `.claude/router-map.json` gains an entry; recorded as
+  `router:`), progress and publication steps, announce the result in one concise
   transition that names the documents brought into line and the `ops:` record,
   and immediately work on the next ready authorized task in the same turn.
   Do not produce the Step 12 handoff or end the response unless a declared approval checkpoint,

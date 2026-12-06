@@ -24,7 +24,11 @@ is run), and answers in two lists: `tools that already do it:` (the commands and
 `files to build on:`; when no part holds two of the request's words, the best three as `near misses,
 below the bar`, and a line when the request reads as process rather than as a capability. State a
 request, a brief or a lane's goal as the capability, in one sentence. Run the preview twice: advisory
-at the plan, on the planned paths, and complete at the end, on what changed. `impact_preview.py` finds what cites a path or name literally, and
+at the plan, on the planned paths, and complete at the end, on what changed. A list of asks is routed
+per ask; when nothing clears the bar the words no file holds are named. What a task adds is kept
+reachable: `router.py --reachable <paths> --write-map --goal "<capability>"` (update-progress Step 7b)
+adds an entry to `.claude/router-map.json` for what the router does not find, and
+`router.py --ledger` says whether the work built on what it named. `impact_preview.py` finds what cites a path or name literally, and
 test suites that appear to read a path's folder through a glob or the folder's name: a heuristic,
 whose measured precision the canonical SKILL.md gives. Do not reproduce their lookups in Codex
 prose; this adapter and Claude run the same tools.

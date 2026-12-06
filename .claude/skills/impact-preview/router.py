@@ -196,7 +196,13 @@ NEAR_REQUEST_WORDS = 3       # distinct words a request needs before near misses
 PROCESS_MIN = 3              # process words a request needs before the shape line is shown
 PROCESS_SHARE = 0.4          # and their share of its distinct words
 RECORD_NAME = "syndicate-router-record.json"
-RECORD_KEEP = 8              # answers kept in the record
+RECORD_KEEP = 200            # answers kept in the record (the ledger reads them)
+MAP_REL = ".claude/router-map.json"   # the project's map: capability words that reach its parts
+MAP_MAX = 2000               # entries read from the map
+ASKS_MAX = 6                 # asks of a mixed request routed one by one
+ASK_MIN_WORDS = 3            # distinct words a list item needs to count as an ask
+ASK_PARTS = 4                # parts shown under each ask
+ASK_RE = re.compile(r"^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+(\S.*)$")
 RECORD_GOAL = 300            # characters of the request kept
 DECISION_WORD_MIN = 4        # a request word this long or longer can touch a decision
 DECISION_DF_MAX = 0.1        # a word held by more than this share of the documents touches none
@@ -220,11 +226,15 @@ GIT_PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GI
              "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
 SCP = re.compile(r"^(?:[^@/\s]+@)?([^:/\s]+):(.+)$")
 SKIP_SEGMENTS = {"_archive", "archive", "node_modules", "vendor"}
-RECORDS = {"session_notes.md", "progress.json", "IMPLEMENTATION_PLAN.md", "consult_notes.md"}
+RECORDS = {"session_notes.md", "progress.json", "IMPLEMENTATION_PLAN.md", "consult_notes.md", MAP_REL}
 HEAD = "router, request (%s; advisory): existing parts to build on"
 LABEL_PROJECT = "the project's own router .claude/router"
 LABEL_OVERLAP = "word overlap"
 TOOLS_HEAD = "tools that already do it:"
+ASK_HEAD = "ask %d: %s"
+ASK_NONE = "- (no part holds two of its words)"
+NOFOUND_LINE = "no file holds: %s"
+MAP_STALE_LINE = "the project's map names %s git does not track: %s"
 NEAR_HEAD = ("near misses, below the bar (nothing holds two words of the request; each holds one,"
              " read them before building new):")
 SHAPE_LINE = ("the request reads as how the work is run (%s), not as what it builds: state the goal as"
@@ -429,7 +439,7 @@ class Budget(object):
         return True
 
 
-def gather(root, shown, q, docs, copies, budget=None):
+def gather(root, shown, q, docs, copies, budget=None, mapped=None):
     """Add the documents of the repository at root to docs, each (the path shown: shown + its path
     there; the request words it holds; those in its path; its kind; whether the distribution
     delivers it; whether it is a member's). This repository's files are read with no budget and git's
@@ -461,13 +471,32 @@ def gather(root, shown, q, docs, copies, budget=None):
             continue                        # no document, or a copy of one read before it
         text = read[0]
         copies.add(read[1])
-        pw = path_words(path) & q
+        pw = (path_words(path) | (mapped or {}).get(path, set())) & q   # the map's words count as the path's
         held = (set(words(text)) & q) | pw
         docs.append((shown + path, held, pw, kind_of(path), path in delivered, member))
     return budget.files - before if member else 0
 
 
-def overlap(top, request, tools, files, members=(), clock=None):
+def corpus(top, q, members=(), clock=None, mapped=None):
+    """The documents of this repository and of every found member, read once for the request words q:
+    (docs, N, df, how many of the members' files the budget or the time cut). Each found member's
+    "files" is set to how many of its were read. mapped: this repository's map (load_map)."""
+    docs = []
+    copies = set()
+    gather(top, "", q, docs, copies, mapped=mapped)
+    budget = Budget(clock or Clock())
+    found = [m for m in members if m["found"]]
+    for i, m in enumerate(found):
+        budget.share(len(found) - i)
+        m["files"] = gather(m["checkout"], shown_prefix(top, m["checkout"]), q, docs, copies, budget)
+    df = {}
+    for _, held, _, _, _, _ in docs:
+        for w in held:
+            df[w] = df.get(w, 0) + 1
+    return docs, len(docs), df, budget.cut
+
+
+def overlap(top, request, tools, files, members=(), clock=None, mapped=None):
     """Word overlap over the tracked files of this repository and of every found member: (the best
     `tools` commands and skills, the best `files` other documents, best first, each {"path",
     "words", "score", "kind"}; df of the request's words; N, the number of documents; how many of the
@@ -476,22 +505,18 @@ def overlap(top, request, tools, files, members=(), clock=None):
     q = set(words(request))
     if not q:
         return [], [], {}, 0, 0
-    docs = []
-    copies = set()
-    gather(top, "", q, docs, copies)
-    budget = Budget(clock or Clock())
-    found = [m for m in members if m["found"]]
-    for i, m in enumerate(found):
-        budget.share(len(found) - i)
-        m["files"] = gather(m["checkout"], shown_prefix(top, m["checkout"]), q, docs, copies, budget)
-    n = len(docs)
-    df = {}
-    for _, held, _, _, _, _ in docs:
-        for w in held:
-            df[w] = df.get(w, 0) + 1
+    docs, n, df, cut = corpus(top, q, members, clock, mapped)
+    t, f = rank(docs, q, n, df, tools, files)
+    return t, f, df, n, cut
+
+
+def rank(docs, q, n, df, tools, files):
+    """(the best `tools` commands and skills, the best `files` other documents) for the request words
+    q, over docs read for q or for a set holding it."""
     idf = {w: math.log(n / c) for w, c in df.items()}
     ranked = []
     for path, held, pw, kind, delivered, member in docs:
+        held = held & q
         parts = sorted(((idf[w] * (2 if w in pw else 1), w) for w in held if idf[w] > 0),
                        key=lambda t: (-t[0], t[1]))
         score = sum(c for c, _ in parts)
@@ -502,7 +527,74 @@ def overlap(top, request, tools, files, members=(), clock=None):
     def part(r):
         return {"path": r[1], "words": r[2], "score": round(r[0], 4), "kind": r[3]}
     return ([part(r) for r in ranked if r[3] == "tool"][:tools],
-            [part(r) for r in ranked if r[3] == "file" and not r[4]][:files], df, n, budget.cut)
+            [part(r) for r in ranked if r[3] == "file" and not r[4]][:files])
+
+
+# --- the project's map, the asks of a mixed request (phase 263) -------------------------------------
+def load_map(top, tracked=None):
+    """(path -> the map's words for it, the entries read, the paths it names that git does not track,
+    a note when the map cannot be read). The map is .claude/router-map.json at the project's top:
+    {"version": 1, "entries": [{"words": "<capability words>", "parts": ["<tracked path>", ...],
+    "added": "<YYYY-MM-DD>", "task": "<id>"}]}. Only this repository's; a member's is never read."""
+    full = os.path.join(top, MAP_REL)
+    if not os.path.isfile(full):
+        return {}, [], [], None
+    try:
+        with open(full, encoding="utf-8") as fh:
+            data = json.load(fh)
+        entries = data.get("entries") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError("no entries list")
+    except (OSError, ValueError) as exc:
+        return {}, [], [], "the project's map %s was not read (%s)" % (MAP_REL, cut(" ".join(str(exc).split()), 80))
+    if tracked is None:
+        tracked = {x for x in git(top, "-c", "core.quotepath=off", "ls-files", "-z")
+                   .decode("utf-8", "surrogateescape").split("\0") if x}
+    mapped, kept, stale = {}, [], []
+    for e in entries[:MAP_MAX]:
+        if not isinstance(e, dict) or not isinstance(e.get("words"), str) or not isinstance(e.get("parts"), list):
+            continue
+        w = set(words(e["words"]))
+        if not w:
+            continue
+        kept.append(e)
+        for part in e["parts"]:
+            if not isinstance(part, str):
+                continue
+            if part not in tracked:
+                stale.append(part)
+                continue
+            mapped.setdefault(part, set()).update(w)
+    return mapped, kept, sorted(set(stale)), None
+
+
+def map_hits(request, entries, have=()):
+    """Parts the map's entries reach for the request, after the project's own router answered: an entry
+    counts when the request holds two of its words (all of them when it has fewer), its parts in its
+    order, each once and none already listed."""
+    q = set(words(request))
+    out, seen = [], set(have)
+    for e in entries:
+        w = set(words(e["words"]))
+        held = sorted(w & q)
+        if len(held) < min(MIN_WORDS, len(w)):
+            continue
+        for part in e["parts"]:
+            if isinstance(part, str) and part not in seen:
+                seen.add(part)
+                out.append({"path": part, "words": held, "score": 0, "kind": kind_of(part)})
+    return out
+
+
+def asks_of(request):
+    """The asks of a mixed request: its list items (- * or 1. 1)) holding ASK_MIN_WORDS distinct words or
+    more, when there are two or more of them; else []."""
+    items = []
+    for line in request.splitlines():
+        m = ASK_RE.match(line)
+        if m and len(set(words(m.group(1)))) >= ASK_MIN_WORDS:
+            items.append(" ".join(m.group(1).split()))
+    return items[:ASKS_MAX] if len(items) >= 2 else []
 
 
 # --- members (PROJECT_CHARTER.md § 14) --------------------------------------------------------------
@@ -984,7 +1076,7 @@ def of_member(path, members):
     return any(m["found"] and m["nested"] and path.startswith(m["shown"]) for m in members)
 
 
-def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL, near=()):
+def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL, near=(), asks=None):
     """The block a session sees: at most TEXT_CAP characters, the first line HEAD exactly, the tools
     list before the files list, then what the members' budget and time left unread; past the cap the
     last files, then the last tools, are withheld."""
@@ -1000,10 +1092,22 @@ def compose(label, note, parts, decided, unread=0, unread_members=0, tail=TAIL, 
                    DECISIONS_CAP)]
     what = ([plural(unread, "file")] if unread else []) + ([plural(unread_members, "member")] if unread_members else [])
     more = ["(members: %s not read)" % " and ".join(what)] if what else []
+    if asks:                                # a mixed request: each ask under its own line
+        items = []
+        for i, (ask, mine) in enumerate(asks, 1):
+            items.append(("ask", cut(ASK_HEAD % (i, ask), 160)))
+            for p in mine:
+                shown = ", ".join(p["words"][:LINE_WORDS])
+                items.append(("part", cut("- %s (%s)" % (p["path"], shown), 240)))
+            if not mine:
+                items.append(("part", ASK_NONE))
     keep = len(items)
     while True:
         body = []
-        for kind, title in (("tool", TOOLS_HEAD), ("file", FILES_HEAD), ("near", NEAR_HEAD)):
+        if asks:
+            body = [l for _, l in items[:keep]] + (["- (%d more not shown)" % sum(1 for k, _ in items[keep:] if k == "part")]
+                                                   if keep < len(items) else [])
+        for kind, title in (() if asks else (("tool", TOOLS_HEAD), ("file", FILES_HEAD), ("near", NEAR_HEAD))):
             mine = [l for k, l in items[:keep] if k == kind]
             gone = sum(1 for k, _ in items[keep:] if k == kind)
             if mine or gone:
@@ -1018,9 +1122,12 @@ def route(args, cwd):
     top = project_top(cwd)
     request = args.request
     res = {"tool": PROG, "exit": 0, "source": "none", "router": None, "parts": [], "near": [],
-           "shape": None, "decisions": [], "members": [], "text": ""}
+           "shape": None, "asks": [], "unfound": [], "map": {"entries": 0, "stale": []},
+           "decisions": [], "members": [], "text": ""}
     if not request.strip():
         return res
+    mapped, entries, stale, map_note = load_map(top)
+    res["map"] = {"entries": len(entries), "stale": stale}
     clock = Clock()
     members = find_members(top, clock)
     for m in members:
@@ -1029,37 +1136,173 @@ def route(args, cwd):
     declared, parts, why = run_project_router(top, request, args.timeout)
     res["router"] = declared
     note, df, n, unread, unread_members = None, None, 0, 0, 0
+    asks = []
     if parts:
         res["source"], label = "project", LABEL_PROJECT
+        parts = parts + map_hits(request, entries, [p["path"] for p in parts])   # the map after the router's lines
         parts = [p for p in parts if p["kind"] == "tool"] + [p for p in parts if p["kind"] == "file"]
     else:
-        tools, files, df, n, unread = overlap(top, request, args.tools, args.files, members, clock)
+        q = set(words(request))
+        docs, n, df, unread = corpus(top, q, members, clock, mapped) if q else ([], 0, {}, 0)
+        tools, files = rank(docs, q, n, df, args.tools, args.files) if q else ([], [])
         unread_members = clock.unread
         parts = tools + files
         if not any(len(p["words"]) >= MIN_WORDS for p in parts):
-            if len(set(words(request))) >= NEAR_REQUEST_WORDS:   # NEAR: below the bar, never empty
+            if len(q) >= NEAR_REQUEST_WORDS:   # NEAR: below the bar, never empty
                 ranked = sorted(parts, key=lambda p: -p["score"])[:NEAR]
                 res["near"] = [p for p in ranked if p["kind"] == "tool"] + [p for p in ranked if p["kind"] == "file"]
+                res["unfound"] = sorted(w for w in q if not df.get(w))
             parts = []                      # single shared words only: no answer
+        for ask in asks_of(request):        # a mixed request: each ask ranked on its own words
+            aq = set(words(ask))
+            t, f = rank(docs, aq, n, df, ASK_PARTS, ASK_PARTS)
+            mine = [p for p in t + f if len(p["words"]) >= MIN_WORDS]
+            mine = sorted(mine, key=lambda p: (p["kind"] != "tool", -p["score"]))[:ASK_PARTS]
+            asks.append((ask, mine))
+            res["asks"].append({"text": ask, "parts": mine})
+        if asks:
+            seen, union = set(), []
+            for _, mine in asks:
+                for p in mine:
+                    if p["path"] not in seen:
+                        seen.add(p["path"])
+                        union.append(p)
+            parts = union
+            res["near"], res["unfound"] = [], []
         label = LABEL_OVERLAP
         if parts:
             res["source"] = "overlap"
         if why:
             note = "the project's router failed: %s; word overlap instead" % cut(why, NOTE_CAP)
     res["parts"] = parts
-    res["decisions"] = decisions(top, request, df, n)
     res["shape"] = shape(request)
     if res["shape"]:
         line = SHAPE_LINE % ", ".join(res["shape"]["process"][:8])
         note = line if not note else note + "\n" + line
-    if parts or res["near"] or res["shape"]:
+    for line in ([map_note] if map_note else []) + ([MAP_STALE_LINE % (plural(len(stale), "path"), ", ".join(stale[:3]))]
+                                                    if stale else []) + \
+            ([NOFOUND_LINE % ", ".join(res["unfound"][:10])] if res["unfound"] else []):
+        note = line if not note else note + "\n" + line
+    res["decisions"] = decisions(top, request, df, n)
+    if parts or res["near"] or res["shape"] or res["unfound"]:
         nested = [dict(m, shown=shown_prefix(top, m["checkout"])) for m in members if m["found"] and m["nested"]]
         tail = TAIL_MEMBER if any(of_member(p["path"], nested) for p in parts + res["near"]) else TAIL
-        res["text"] = compose(label, note, parts, res["decisions"], unread, unread_members, tail, res["near"])
+        res["text"] = compose(label, note, parts, res["decisions"], unread, unread_members, tail, res["near"],
+                              asks or None)
     elif note:
         write(sys.stderr, "%s: %s, which found nothing\n" % (PROG, note))
     if args.record:
         record(top, request, res)
+    return res
+
+
+def capability_words(goal):
+    """The goal's words for a map entry: in its order, each once, no process word and no bare number."""
+    out = []
+    for w in words(goal):
+        if w not in out and w not in PROCESS and not w.isdigit():
+            out.append(w)
+    return out
+
+
+def reachable(args, cwd):
+    """--reachable: (exit, result) for whether the router, asked the goal, lists each path; with
+    --write-map an entry for those it does not is added to the project's map and the goal asked again."""
+    top = project_top(cwd)
+    tracked = {x for x in git(top, "-c", "core.quotepath=off", "ls-files", "-z")
+               .decode("utf-8", "surrogateescape").split("\0") if x}
+    asked = [p[2:] if p.startswith("./") else p for p in args.reachable]
+    args.record = False
+    # A byte-identical copy (the engine's _project-template/ mirrors) is never listed: the router keeps the
+    # first copy in path order (read_document's copy key). Such a path is reached through that copy.
+    keys = {}
+    for t in sorted(tracked):
+        r = read_document(top, t) if not skipped(t) else None
+        if r and r is not CUT:
+            keys.setdefault(r[1], t)
+    via = {}
+    for p in asked:
+        r = read_document(top, p) if p in tracked else None
+        k = keys.get(r[1]) if r and r is not CUT else None
+        via[p] = k if k and k != p else p
+    paths = list(dict.fromkeys(via[p] for p in asked))
+
+    def ask():
+        return {p["path"] for p in route(args, top)["parts"]}
+    named = ask()
+    out = {"tool": PROG, "exit": 0, "goal": " ".join(args.request.split())[:RECORD_GOAL], "paths": [],
+           "map_written": None}
+    missing = [p for p in paths if p in tracked and p not in named]
+    if missing and args.write_map:
+        cw = capability_words(args.request)
+        if len(cw) >= MIN_WORDS:
+            full = os.path.join(top, MAP_REL)
+            try:
+                with open(full, encoding="utf-8") as fh:
+                    data = json.load(fh)
+                if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+                    raise ValueError("no entries list")
+            except FileNotFoundError:
+                data = {"version": 1, "entries": []}
+            except (OSError, ValueError) as exc:
+                raise CannotRun("the project's map %s cannot be read, so nothing was added: %s" % (MAP_REL, exc))
+            entry = {"words": " ".join(cw), "parts": missing, "added": time.strftime("%Y-%m-%d", time.gmtime())}
+            if args.task:
+                entry["task"] = args.task
+            data["entries"].append(entry)
+            tmp = full + ".%d.tmp" % os.getpid()
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, ensure_ascii=False, indent=2)
+                fh.write("\n")
+            os.replace(tmp, full)
+            out["map_written"] = entry
+            named = ask()
+    for a in asked:
+        p = via[a]
+        state = ("not tracked: git add it first" if p not in tracked else
+                 "reached" if p in named else "NOT reached")
+        if state == "NOT reached" and args.write_map:
+            state = ("NOT reached: the goal holds fewer than %d capability words to map it by" % MIN_WORDS
+                     if out["map_written"] is None else
+                     "NOT reached even with the map entry: restate the goal with this part's own words")
+        if p != a:
+            state += " (through its copy %s, which the router lists)" % p
+        out["paths"].append({"path": a, "state": state})
+    out["exit"] = 0 if all(x["state"].startswith("reached") for x in out["paths"]) else 3
+    lines = ["router reachable (%s): %d of %d reached" % (
+        cut(out["goal"], 60), sum(1 for x in out["paths"] if x["state"].startswith("reached")), len(asked))]
+    lines += ["- %s: %s" % (x["path"], x["state"]) for x in out["paths"]]
+    if out["map_written"]:
+        lines.append("map entry added to %s: words \"%s\" -> %s" % (
+            MAP_REL, out["map_written"]["words"], ", ".join(out["map_written"]["parts"])))
+    out["text"] = "\n".join(lines)
+    return out["exit"], out
+
+
+def ledger(top, days):
+    """--ledger: what the record says of the router's use over the last `days` days."""
+    d = git_common_dir(top)
+    answers = []
+    try:
+        with open(os.path.join(d or "", RECORD_NAME), encoding="utf-8") as fh:
+            answers = json.load(fh).get("answers") or []
+    except (OSError, ValueError, AttributeError):
+        answers = []
+    since = time.time() - days * 86400
+    recent = [a for a in answers if isinstance(a, dict) and isinstance(a.get("epoch"), (int, float))
+              and a["epoch"] >= since]
+    commits = [c for a in recent for c in (a.get("commits") or []) if isinstance(c, dict)]
+    built = sum(1 for c in commits if c.get("built_on"))
+    res = {"tool": PROG, "exit": 0, "days": days, "answers": len(recent),
+           "covered": sum(1 for a in recent if a.get("parts")),
+           "near_only": sum(1 for a in recent if not a.get("parts") and a.get("near")),
+           "with_commits": sum(1 for a in recent if a.get("commits")),
+           "commits": len(commits), "built_on": built, "beside": len(commits) - built}
+    res["text"] = ("router ledger (last %d days): %d answers kept (%d covered, %d near misses only); %d commits "
+                   "after them: %d built on what was named, %d beside it" % (
+                       days, res["answers"], res["covered"], res["near_only"], res["commits"], built,
+                       res["beside"]))
     return res
 
 
@@ -1104,6 +1347,14 @@ def main(argv=None):
     goal.add_argument("--goal-file", metavar="FILE", help="read the request from FILE ('-' is stdin)")
     goal.add_argument("--members", action="store_true",
                       help="print where this repository's members are on this host, as one JSON object")
+    goal.add_argument("--ledger", action="store_true",
+                      help="summarise the record: answers kept and whether the commits after them built on them")
+    ap.add_argument("--days", type=int, default=14, help="the ledger's window in days (default 14)")
+    ap.add_argument("--reachable", nargs="+", metavar="PATH",
+                    help="say whether the router, asked the goal, lists each of these tracked paths (exit 3 if not)")
+    ap.add_argument("--write-map", action="store_true",
+                    help="with --reachable: add a map entry for each path not reached, then ask again")
+    ap.add_argument("--task", metavar="ID", help="with --write-map: the task id kept in the entry")
     ap.add_argument("-C", metavar="DIR", default=".", dest="cwd", help="run in DIR")
     ap.add_argument("--json", action="store_true", help="one JSON object on stdout")
     ap.add_argument("--tools", type=int, default=TOOLS,
@@ -1126,7 +1377,17 @@ def main(argv=None):
             res = {"tool": PROG, "exit": 0, "members": find_members(project_top(os.path.abspath(args.cwd)))}
             write(sys.stdout, json.dumps(res, ensure_ascii=False) + "\n")
             return 0
+        if args.ledger:
+            res = ledger(project_top(os.path.abspath(args.cwd)), max(1, args.days))
+            write(sys.stdout, (json.dumps(res, ensure_ascii=False) if args.json else res["text"]) + "\n")
+            return 0
+        if args.write_map and not args.reachable:
+            ap.error("--write-map goes with --reachable")
         args.request = read_request(args)
+        if args.reachable:
+            rc, res = reachable(args, os.path.abspath(args.cwd))
+            write(sys.stdout, (json.dumps(res, ensure_ascii=False) if args.json else res["text"]) + "\n")
+            return rc
         args.record = args.record or os.environ.get("SYNDICATE_ROUTER_RECORD", "") == "1"
         res = route(args, os.path.abspath(args.cwd))
     except CannotRun as exc:

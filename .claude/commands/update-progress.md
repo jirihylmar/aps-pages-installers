@@ -1093,6 +1093,45 @@ operator's word (`/add-work`).
 `; ops: none, nothing this task touched runs`. A task already committed as complete takes it in
 `notes`.
 
+### 7b. Keep the Router Current: What This Task Made Can Be Found
+
+Every file, skill, command or method this task added must be reachable: the router
+(`.claude/skills/impact-preview/router.py`), asked for the capability the task delivered, lists it, or
+the project's map `.claude/router-map.json` gains an entry that makes it do so. Without this, a
+method made today is rebuilt beside itself next month by a session that never found it. The operator,
+2026-12-06: *"every code, instruction, method created during operation, development is indexed,
+reachable and not forgotten ... never forget regular update of the router, with update progress"*.
+
+Stage the task's new files first (`git add <its files>`), since the router reads tracked files only.
+Then, with the task's id and its capability (what the code or procedure can now do, in one sentence;
+never the process around it):
+
+```bash
+b=$(git merge-base @{u} HEAD 2>/dev/null); [ -n "$b" ] && [ "$b" != "$(git rev-parse HEAD)" ] || b=HEAD~1
+mapfile -t added < <( { git diff --name-only --diff-filter=A "$b"; git diff --cached --name-only --diff-filter=A; } \
+  | sort -u | grep -vE '^(progress\.json|session_notes\.md|\.claude/router-map\.json)$|(^|/)(_archive|archive|node_modules|vendor)/|^docs/handoff/' )
+if [ "${#added[@]}" -eq 0 ]; then echo "ROUTER: nothing added"
+else python3 -I .claude/skills/impact-preview/router.py --reachable "${added[@]}" --write-map \
+  --task "<task id>" --goal "<the capability this task delivered, in one sentence>"; fi
+```
+
+A method this task added inside an existing file (a new function, a new section that is a procedure
+of its own) counts too: name that file after `--reachable` as well. Read the answer:
+
+| It says | What you do |
+|---|---|
+| `N of N reached` | nothing more; with `map entry added`, commit `.claude/router-map.json` with the task in Step 10 |
+| `NOT reached: the goal holds fewer than 2 capability words` | restate the goal as the capability and run it again |
+| `not tracked: git add it first` | stage it and run it again |
+| `the project's map ... was not read` | fix the map's JSON (it is the project's own file), then run it again |
+
+`--write-map` only adds an entry of the goal's capability words for the paths not reached; it never
+removes one. A map entry whose path is gone is named in every answer (`the project's map names ... git
+does not track`): remove that entry, or point it at where the part went, in the commit that moved it.
+
+**The record.** Beside `docs:` and `ops:`, end the task's `verify_result` with `; router: <N of N
+reached[, K mapped]>`, or `; router: nothing added`.
+
 ### 8. Maintain Project-Specific Skills
 
 **Purpose**: Continuously improve project-specific skills based on session experience.
@@ -1806,6 +1845,16 @@ on today's or yesterday's UTC date, or on the dates listed in `SESSION_DATE` (co
 task-boundary commit, takes it in `notes` instead: its verification is history
 (`PROJECT_CHARTER.md` § 4, *Work from outcomes and keep open work coherent*), and
 `progress-check` warns when it changes.
+
+### Router use (ledger)
+
+```bash
+python3 -I .claude/skills/impact-preview/router.py --ledger --days 1 2>/dev/null || echo "router ledger: not available here"
+```
+
+Its one line, verbatim: how many router answers were kept, and of the commits after them how many
+built on what the router named and how many beside it. Many "beside it" is the finding: the router
+ran and steered nothing.
 
 ### Open pull requests and unmerged branches (Step 9b)
 - refs-check: N unbound, N bound, N recorded, N not checked (exit K)   ← its last line, verbatim

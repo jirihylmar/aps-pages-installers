@@ -31,6 +31,8 @@ installed they show its answer at a work request; run it by hand the same way:
 python3 -I .claude/skills/impact-preview/router.py --goal "the request, in plain words"
 python3 -I .claude/skills/impact-preview/router.py --json --goal-file -   # the request on stdin
 python3 -I .claude/skills/impact-preview/router.py --members             # where the members are on this host
+python3 -I .claude/skills/impact-preview/router.py --reachable <path>... --write-map --goal "<capability>"
+python3 -I .claude/skills/impact-preview/router.py --ledger --days 14     # did the work build on what it named
 ```
 
 Its block starts `router, request (<where the answer came from>; advisory): existing parts to build
@@ -85,6 +87,40 @@ lane's record ("extends X", "builds new because ..."). It exists because one lan
 reuse the railing pieces and clearance helpers, its code imported none of them, and every gate passed
 since the router's record existed. A project that runs its own lanes runs `router.py --record --goal
 "<the capability>"` at a lane's start.
+
+**Nothing made is forgotten: the project's map, and the check at every progress update.** A part
+the router cannot find from the request it serves is rebuilt beside itself by the next session that
+never found it. So:
+
+- **`.claude/router-map.json`**, at the project's top and tracked, maps capability words to parts:
+  `{"version": 1, "entries": [{"words": "<capability words>", "parts": ["<tracked path>", ...],
+  "added": "<YYYY-MM-DD>", "task": "<id>"}]}`. Word overlap counts an entry's words as words of each
+  part's path (counted double); where the project's own `.claude/router` answers, an entry whose words
+  the request holds two of adds its parts after the router's lines. An entry naming a path git does
+  not track is said in every answer, and the map itself is never a part. A member's map is not read.
+- **`router.py --reachable <path>... --goal "<capability>"`** says whether the router, asked that
+  goal, lists each path (exit `3` if one is not); with `--write-map [--task <id>]` it adds an entry of
+  the goal's capability words (no process word, no bare number) for the paths it does not reach and
+  asks again. `/update-progress` Step 7b runs it at every task boundary on the files the task added,
+  so the map is kept current by the sessions that make the parts, and records `router:` in the task's
+  `verify_result`.
+- **A mixed request is routed per ask.** When a request holds two or more list items (`-`, `*`,
+  `1.`, `1)`) of three words or more, each is ranked on its own words and shown under `ask N:` with up
+  to four parts (`--json`: `asks`); one bag of words from a mixed request dilutes every answer.
+- **When nothing clears the bar, the words no file holds are named** (`no file holds: ...`, `--json`:
+  `unfound`): the reader sees which words to restate.
+- **The ledger.** The commit guard adds each commit's outcome to the newest answer of the record
+  (built on what was named, or beside it), and `router.py --ledger [--days N]` sums the window: answers
+  kept, covered, near misses only, commits after them built on and beside. `/update-progress` reports
+  it at a session's close. It measures use, not presence.
+
+Compared on 2026-12-06 with BMPSS's maintenance advisor (app-brm-manufacturing-products
+`docs/mcp-fabric/maintenance-mcp`, an LLM-backed MCP connector with a curated knowledge base, five
+chained tools and a ledger of evaluated runs): that advisor reasons better from a curated map but
+answers in 15 to 44 s on request and drifts when its catalog is not kept; this router answers in under
+2 s at every request from what git holds. The map gives a project the curated half without the drift,
+because the session that makes a part writes its entry. BMPSS retired its automatic work emission on
+2026-05-25 (the operator kept editing what it allocated), which is why this router stays advisory.
 
 Where the answer comes from:
 
@@ -180,6 +216,12 @@ one source a hook reads for where the members are. A member naming this project 
 repeat, are left out.
 
 Its limits, measured:
+
+- **The assumption it rests on.** Code and text written by a model use standard terminology, which a
+  later request repeats natively, so literal words find them and a map covers what they do not. The
+  operator named it on 2026-12-06 for future assessment; the monthly practice review measures it
+  (`config/practice-review-measures.json`, `router-shared-vocabulary`: the ledger's built-beside share,
+  the words no file holds, how fast the map grows).
 
 - **Word overlap is a floor.** Literal words only, no synonyms and no word forms (`bucket` does not
   match `buckets`). It is not the bar of the find-existing measurement of 2026-12-01
