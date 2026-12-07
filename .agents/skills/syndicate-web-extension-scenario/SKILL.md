@@ -13,9 +13,12 @@ selectors from the code; write one `docs/handoff/<YYYY-MM-DD>-<name>/scenario.md
 extension (Before you start, numbered steps, If something goes wrong, Notes for the extension);
 check it against the code and rehearse every step that sends nothing in a headless browser that
 refuses all but GET and sign-in, never automating a real sign-in (where sign-in blocks it, the first
-take is the rehearsal); when the request asks, draw one SVG wireframe per screen from the code and check
-the folder with `wireframe_check.py` (a copy with the real content only on the operator's word, beside
-the video, never in git, drawn with `real_content_extract.js` and `real_content.py`); name the recording folder
-`%USERPROFILE%\Videos\Captures\<project>\` and file (`-take2` for a later take) outside git; commit and
-report. While preparing, never drive the operator's browser and never send anything to the live
+take is the rehearsal); when the request asks, the session that runs the take draws one SVG wireframe
+per screen from the page with its real content, only secrets and personal data hidden (`real_content_extract.js`,
+`real_content.py`), checks the folder with `wireframe_check.py` and hands it to the project, which commits it
+(a draft from the code before the take is replaced by it); every take runs in the workstation's Chrome,
+never a host's browser; the recording is kept in `%USERPROFILE%\Videos\Captures\<project>\` and in the
+central store named in § 5 (`-take2` for a later take), never in git; the demonstration's folder holds
+`README.md` (the project, its origin, the recordings table), the scenario, `description.md` and
+`wireframes/`; commit and report. While preparing, never drive the operator's browser and never send anything to the live
 interface; run a recorded take only when the operator asks (§ 8). Never commit a video. Do not restate the procedure in Codex prose; the canonical file is the only text.

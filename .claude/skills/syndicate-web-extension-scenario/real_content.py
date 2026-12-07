@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """real_content.py - draw the copy of the wireframes WITH THE REAL CONTENT (SKILL.md § 6), from the
-page data real_content_extract.js collected in the browser. The copy goes beside the video, never in git.
+page data real_content_extract.js collected in the browser. The drawings go into the project's hand-off folder
+(SKILL.md § 6); the page data stays beside the video, never in git.
 
 usage: real_content.py PLAN.json DATA.json OUT_DIR
 
@@ -143,7 +144,7 @@ def render(data, prefix, title, y0, y1, drop_fixed=False, maxw=1280, xpad=16, re
         suffix = "" if nparts == 1 else "-" + str(p + 1)
         name = f"{prefix}{suffix}.svg"
         t = title + ("" if nparts == 1 else f" ({p+1}/{nparts})")
-        rec = record or f"wireframe of {t} for {demo}, drawn from the live page as the recorded take showed it, with its real content. Local copy beside the video, never in git"
+        rec = record or f"wireframe of {t} for {demo}, drawn from the page during the take of {date}, with its real content and only secrets hidden"
         svg = (f"<!-- Dated record, hand-off, {date}: {esc(rec)}. Not kept current. -->\n"
                f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" font-family="Helvetica, Arial, sans-serif">\n'
                f"<title>{esc(t)}</title>\n" + "\n".join(o) + "\n</svg>\n")

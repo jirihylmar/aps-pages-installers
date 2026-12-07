@@ -15,6 +15,15 @@ extension, and it sends nothing to the live interface (no question, no form, no 
 state). Every real action belongs to the recorded take. The extension runs the take, or the session
 does when the operator asks it to (§ 8).
 
+**Takes run on the workstation.** Every recorded take runs in the Chrome of the operator's workstation,
+where the operator records and keeps the recordings, never in a browser on a host: a host's browser is
+not always there, and the sign-ins (an e-mailed code, Google, central access) are the operator's, in
+the operator's browser. The project's session may write the scenario on any host; the take is run on
+the workstation, by the extension or by a session there (§ 8), which reads the scenario from the
+project's origin or, when that cannot be reached, from the project's checkout, naming its commit. The
+operator, 2026-12-07: *"we always run here, on the local as browser on hosts is not always available,
+signins eg."*
+
 It applies to any project that serves a web interface. A project without one has nothing to show this
 way.
 
@@ -41,7 +50,7 @@ Take these from the operator's request. Ask only about what it leaves open, in o
 | **Time limits.** A window that ends, a quota, how long the real actions take | measured from the project's own records, never guessed (§ 4) |
 | **What the project's rules forbid copying** (release text, personal data, customer data, ground truth) | read the project's CLAUDE.md and access rules; when unsure, ask |
 | **Wireframes** of the screens the steps show, as base images for delivery documentation (§ 6) | none: drawn only when the request asks for them |
-| **Who runs the take**: the extension, or this session through the Claude in Chrome tools (§ 8) | the extension; the session only when the operator asks it to |
+| **Who runs the take**: the extension, or a session on the workstation through the Claude in Chrome tools (§ 8); always in the workstation's Chrome | the extension; a session only when the operator asks it to |
 
 If showing a page would send protected text to Anthropic through the extension (the extension reads
 pages as text or screenshots), or would put it in a video, that is the operator's decision **before**
@@ -164,40 +173,80 @@ interface. Words the operator wrote in the request stay as written.
 The rehearsal never touches the live session the operator will record. When it can only reach the
 interface through the same server, it signs in as a separate simulated user, or it does not run.
 
-## 5. Prepare the recording path, outside git
+## 5. Where the recording and the demonstration are kept
 
-A video is too large for git and is never committed. The scenario names where it goes:
+A video is too large for git and is never committed: GitHub refuses a file over 100 MB, and its large
+file storage takes at most 2 GB a file (one take of 2026-12-05 was 2.7 GB). It is kept in two places:
 
-- **Folder:** `%USERPROFILE%\Videos\Captures\<project>\` on the machine where the operator records.
+- **On the workstation:** `%USERPROFILE%\Videos\Captures\<project>\`, the folder the operator records
+  into. The operator, 2026-12-07: *"we store recordings here on the local"*.
+- **In the central store:** `s3://vsbcda-dantec-com-intite-sss-infpro-182059100462/syndicate-recordings/<project>/`,
+  under the same file name. That bucket is public-read behind CloudFront, so anyone who has or guesses
+  an object's address can watch it. The operator chose it so on 2026-12-07, in the engine's session,
+  after being told that the videos show live data and admin screens (*"That bucket as it is"*). Write
+  access comes from hyl-resources-manager.
+
 - **File:** `<YYYY-MM-DD>-<name>.mp4`, the same date and name as the scenario's folder. A later take
   adds `-take2`, `-take3` before `.mp4`, so that no take overwrites another.
 
-When this session runs on that machine (WSL, with the Windows home under `/mnt/c/Users/<name>/`),
-create the folder (it holds nothing else). Otherwise name it in the scenario and in the report. The
-last step reminds the operator to stop Game Bar and move the capture to that folder under that name.
-Nothing about the video is written to the repository except its folder and file name in the scenario.
+When this session runs on the workstation (WSL, with the Windows home under `/mnt/c/Users/<name>/`),
+create the local folder. Otherwise name it in the scenario and in the report. The last step reminds the
+operator to stop Game Bar.
 
 Game Bar saves the capture in the captures folder itself, named after the window's title and the start
 time (`<page title> - Google Chrome <YYYY-MM-DD> <HH-MM-SS>.mp4`). After a take the session runs (§ 8),
-on the machine where it was recorded, the session moves it under the name above and writes an info text
-beside it, `<YYYY-MM-DD>-<name>.txt`: the file, the time, the address and version, the scenario and
-its commit, what the video shows step by step, how each real action ended (the page's outcome names),
-the differences from the scenario, and the wireframes beside it, if any. It names no secret.
+on the workstation, the session moves it under the name above, writes an info text beside it,
+`<YYYY-MM-DD>-<name>.txt` (the file, the time, the address and version, the scenario and its commit, what
+the video shows step by step, how each real action ended in the page's outcome names, the differences
+from the scenario, the wireframes; no secret), uploads it to the central store, and takes its size and
+sha256. A take the operator discards is deleted from both places, and its row leaves the README.
+
+**The demonstration's folder.** Every demonstration has one layout in the project,
+`docs/handoff/<YYYY-MM-DD>-<name>/`:
+
+| Part | What it holds |
+|---|---|
+| `README.md` | The project, so that the folder can be found from anywhere: its name, its origin's address, the commit the scenario was checked against, the address the take showed. What the demonstration shows, in two sentences. Its parts below, each linked. The **recordings** table: take, file, store address, size, sha256, date, and whether it is the one to use. |
+| the scenario | `scenario.md`, or the scenario's language's word for it (§ 3) |
+| `description.md` | One section per take: the info text's content, in the scenario's language |
+| `wireframes/` | The take's set (§ 6) |
+
+The video itself is not in the folder: the README's table names it. A demonstration whose takes were
+never recorded has a README that says so. The session that ran the take writes the description and the
+recordings table and hands them into the project with the wireframes (§ 6, *Into the project*); the
+project's session commits them and pushes to its origin.
 
 ## 6. Wireframes, when the request asks for them
 
 A wireframe is a plain drawing of one screen the steps show: its regions in order, its headings,
-labels, buttons and fields, and a numbered mark on each element a step clicks or types into. It is a
-base image for documenting what was delivered, and it holds nothing from the live interface (the one
-exception, a copy that never enters git, is the last bullet).
+labels, buttons and fields, its real content as the take showed it, and a numbered mark on each element
+a step clicks or types into. It is a base image for documenting what was delivered.
+
+**Who draws them, and when.** The session that runs the recorded take (§ 8) draws them, from the page
+itself, during the take or right after it while the take's state is still there. That set is the one
+git keeps. The project's session that writes the scenario may draw a draft from the code before the
+take (§ 2), so that the steps can be checked against it; the take's set replaces the draft, file for
+file, and a draft is never the delivered set while a take exists. A request for wireframes with no take
+gets the draft, and its record line says it was drawn from the code.
+
+**What they show.** The real content, as the take showed it: questions, answers, tables, model and
+release names, outcomes. Hidden, and only these: a token, a password, a code, a key, and personal data
+(a person's name as `…`; every e-mail address as `…@…`, which `real_content_extract.js` does to all of
+them, the operator's own included).
+What the screen hid (a closed section, a panel's scrolled-off part) stays hidden. Text the project's
+rules forbid copying (§ 1) is the one exception the scenario already names, and it is drawn as its
+identifier only. Decided by the operator on 2026-12-07, in the engine's session, after the takes of
+mitt-sparks-gateway, mitt-sparks-monitor, chat-window and mcp-mitt-orchestrator: wireframes "go not
+anonymous", with "Only secrets hidden". It replaced the rule of 2026-12-05 that kept the real content
+in a copy beside the video and a neutral set in git: *"why are the wireframes anonymized, its not good,
+they loose sense"*.
 
 - **One per screen.** A new page, a new tab or a panel that replaces most of the page is a new screen.
   A step that only scrolls belongs to the screen it scrolls. A page longer than one drawing is drawn in
-  parts (`03a`, `03b`).
-- **Drawn from the code**, as § 2 reads it, never traced from a screenshot of the live interface.
-  Labels are the scenario's quotations, character for character, in the page language. What varies or
-  comes from data (a list's rows, a name, a count, an answer) is a grey bar or `…`, never live data,
-  personal data, answers or text the project may not copy.
+  parts (`03a`, `03b`, or `-1`, `-2` as `real_content.py` cuts them).
+- **Drawn from the page, never traced from a screenshot.** The position and text of each element are
+  read from the page (`real_content_extract.js`), or from the release file the page shows unchanged.
+  Labels are the page's own, character for character, in the page language.
 - **Marks.** A numbered circle on each element a step acts on, the number being the step's, and a
   legend under the drawing: `<number>  <the step's bold title>`.
 - **Format.** SVG written as text: rectangles, lines and text in a generic sans-serif font, greys and one
@@ -205,53 +254,48 @@ exception, a copy that never enters git, is the last bullet).
   reference (font, style sheet, link), so it renders the same everywhere and carries only what is
   drawn. Its `viewBox` is at most 1350 wide and 1600 high, the limit `docs-check` sets for a diagram, so
   it can go into a document unchanged. It has a `<title>` naming the screen.
-- **Where.** `docs/handoff/<YYYY-MM-DD>-<name>/wireframes/<NN>-<screen>.svg`, where `NN` is the first
-  step that shows the screen. Each file starts with the record line as a comment:
+- **Where.** `docs/handoff/<YYYY-MM-DD>-<name>/wireframes/<NN>-<screen>.svg` in the project, where `NN`
+  is the first step that shows the screen. Each file starts with the record line as a comment:
   `<!-- Dated record, hand-off, YYYY-MM-DD: wireframe of <screen> for <the demonstration>, drawn from
-  <commit>. Not kept current. -->`. The scenario's *Wireframes* section lists them (§ 3).
+  <the page during the take of YYYY-MM-DD | commit>. Not kept current. -->`. The scenario's
+  *Wireframes* section lists them (§ 3). The page data they were drawn from stays beside the video
+  (§ 5), never in git: it is raw and unfiltered.
+- **Into the project.** When the session that ran the take is not the project's own (the take runs on
+  the workstation, § 8, and the project's checkout is often on a host), it copies the checked set into
+  the project's checkout at that path, leaves it uncommitted, and tells the project's session, which
+  reviews and commits it. It never commits into another project itself.
 - **Checked.** Run the checker on the folder:
   `python3 .claude/skills/syndicate-web-extension-scenario/wireframe_check.py docs/handoff/<YYYY-MM-DD>-<name>/wireframes`.
   It refuses a file that does not parse, a script, an image, a `foreignObject`, an external reference,
-  a missing record line or `<title>`, and a size over the limit (exit 1, each finding named). Its
-  labels are checked against the code with the scenario's (§ 4.1). Where the rehearsal reaches the
-  page, it compares the order of the regions and the marked elements with the drawing. After the first
-  take, redraw what the take showed differently.
+  a missing record line or `<title>`, and a size over the limit (exit 1, each finding named). Then look
+  at two or three of them rendered.
 - **A raster copy**, for a document that cannot take SVG, is rendered from the SVG when that document
   is written (the headless browser of § 4, at the `viewBox` size). The SVG stays the source.
-- **A copy with the real content, on the operator's word, never in git.** Grey bars lose the sense of a
-  screen, so after a take the operator may ask for the screens as the take showed them: questions,
-  model and release names, outcomes, answers and tables. That copy goes only into the recording's
-  folder (§ 5), as `<YYYY-MM-DD>-<name>-wireframes-full\` beside the video, which already shows the
-  same content. It is drawn from the page itself, the position and text of each element read from the
-  page during or right after the take (or from the release file the page shows unchanged), never
-  traced from a screenshot. Personal data is hidden (an e-mail address as `…@…`), as is any token,
-  password or code. What the screen hides (a closed section, a panel's scrolled-off part) stays hidden.
-  It meets the format above and passes the checker, and its record line says it is a local copy beside
-  the video, never in git. The page data it was drawn from goes in the same folder, nowhere else. The
-  neutral set stays the one in git. Agreed with the operator on 2026-12-05, in mitt-sparks-gateway's
-  first recorded take: *"why are the wireframes anonymized, its not good, they loose sense"*.
 
-  How it is made, from both takes of 2026-12-05 (mitt-sparks-gateway, mitt-sparks-monitor):
-  1. **Collect while the take's state is there**, right after it and while the operator is still signed
-     in: a session can sign out within the hour, and a sign-in page cannot be drawn again without a new
-     sign-in (use the neutral drawing for it, and say so). Paste `real_content_extract.js` into the page
-     once (a single-page app keeps it across its routes), set each page to the state the take showed (a
-     list expanded, a box opened), and call `__ex(null, [[selector, step], ...], null, null, [[anchor,
-     selector], ...])` per page, keeping the results in a page variable. Keep each call short: a heavy
-     page times out a script after about 45 s. A page the gateway shows unchanged from a release file
-     can be drawn from that file in a local headless browser instead.
-  2. **One download**, with the operator's word first (the file's name, source and size): the collected
-     data as one JSON file. The tool's output is cut at about a thousand characters, a page's security
-     policy may block `eval`, and a sandboxed frame blocks storage, so nothing larger passes any other way.
-  3. **Draw** with `real_content.py PLAN.json DATA.json OUT_DIR` (the plan names each screen, its page,
-     its vertical range by anchor and its step titles; the tool's header has the format), then run
-     `wireframe_check.py` on the folder and look at two or three of them rendered.
-  4. **Move** the drawings and the data into `<YYYY-MM-DD>-<name>-wireframes-full\`, add them to the
-     info text (§ 5), and delete every other copy of the data.
+How the take's set is made, from the takes of 2026-12-05 (mitt-sparks-gateway, mitt-sparks-monitor):
+1. **Collect while the take's state is there**, right after it and while the operator is still signed
+   in: a session can sign out within the hour, and a sign-in page cannot be drawn again without a new
+   sign-in (draw it from the code, and say so). Paste `real_content_extract.js` into the page once (a
+   single-page app keeps it across its routes), set each page to the state the take showed (a list
+   expanded, a box opened), and call `__ex(null, [[selector, step], ...], null, null, [[anchor,
+   selector], ...])` per page, keeping the results in a page variable. Keep each call short: a heavy
+   page times out a script after about 45 s. A page the project shows unchanged from a release file can
+   be drawn from that file in a local headless browser instead.
+2. **One download**, with the operator's word first (the file's name, source and size): the collected
+   data as one JSON file, saved beside the video. The tool's output is cut at about a thousand
+   characters, a page's security policy may block `eval`, and a sandboxed frame blocks storage, so
+   nothing larger passes any other way.
+3. **Draw** with `real_content.py PLAN.json DATA.json OUT_DIR` (the plan names each screen, its page,
+   its vertical range by anchor and its step titles; the tool's header has the format), hide what the
+   rule above hides, then run `wireframe_check.py` on the folder and look at two or three of them
+   rendered.
+4. **Hand over** the drawings into the project (*Into the project*, above), list them in the take's
+   description (§ 5), and keep the page data beside the video only.
 
 ## 7. Hand it over
 
-Commit the scenario (the commit guard runs docs-check on it) and push. In the report give:
+Commit the scenario and the folder's `README.md` (§ 5; the commit guard runs docs-check on them) and
+push. In the report give:
 - the scenario's path and commit, and a link to it on the origin;
 - the recording folder and file name;
 - how to start: open the address and sign in if needed, start Game Bar on that window, open the
@@ -289,7 +333,9 @@ session's own initiative.
 - **After.** Tell the operator to stop recording and which file name the take gets (§ 5, `-take2` for
   the second). Report in a few lines: the steps that ran, how each real action ended (the page's own
   outcome names only), and what the page showed differently from the scenario. Those differences are
-  the corrections for the next take (§ 4). Then move the capture and write its info text (§ 5).
+  the corrections for the next take (§ 4). Then draw the wireframes if the request asked for them
+  (§ 6, while the take's state is there), move the capture, write its info text, upload it to the
+  central store, and hand the description and the recordings table into the project (§ 5).
 - **How to click.** A page that refreshes itself invalidates element references: find the element
   again, or click its rectangle's centre converted to the screenshot's coordinates
   (`x * <screenshot width> / innerWidth`). To clear a field, triple-click it and type, and check its
@@ -299,8 +345,9 @@ session's own initiative.
 
 - Never drive the operator's browser or the extension, and never send anything to the live interface
   while preparing. Run a take only when the operator asks (§ 8).
-- Never draw a wireframe from a screenshot of the live interface, or put live data in one that git
-  holds. The copy with the real content (§ 6) stays beside the video.
+- Never draw a wireframe from a screenshot of the live interface, and never let one show a token, a
+  password, a code, a key or another person's personal data (§ 6). The page data it was drawn from
+  stays beside the video, never in git.
 - Never put a secret, a tokened address, protected text, live answers or data in the scenario.
 - Never commit a video, a screenshot of a protected page, or rehearsal output.
 - Never automate a real sign-in or reuse the operator's session to rehearse.
