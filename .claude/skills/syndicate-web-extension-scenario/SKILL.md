@@ -181,10 +181,15 @@ file storage takes at most 2 GB a file (one take of 2026-12-05 was 2.7 GB). It i
 - **On the workstation:** `%USERPROFILE%\Videos\Captures\<project>\`, the folder the operator records
   into. The operator, 2026-12-07: *"we store recordings here on the local"*.
 - **In the central store:** `s3://vsbcda-dantec-com-intite-sss-infpro-182059100462/syndicate-recordings/<project>/`,
-  under the same file name. That bucket is public-read behind CloudFront, so anyone who has or guesses
-  an object's address can watch it. The operator chose it so on 2026-12-07, in the engine's session,
-  after being told that the videos show live data and admin screens (*"That bucket as it is"*). Write
-  access comes from hyl-resources-manager.
+  under the same file name. hyl-resources-manager records that bucket as serving objects publicly
+  behind CloudFront (2026-10-31). The operator chose it on 2026-12-07, in the engine's session, after
+  being told so and that the videos show live data and admin screens (*"That bucket as it is"*). A
+  recording uploaded with `aws s3 cp` and no public ACL is not among them: the first four answered 403
+  to an anonymous request, through CloudFront and from S3, on 2026-12-07, so watching one needs access
+  to account 182059100462. Never give one a public ACL. Upload with the operator's own profile for that
+  account where the workstation has one; otherwise access comes from hyl-resources-manager. An upload
+  runs at about 1 MB/s from the workstation: give a long take hours, and abort an unfinished multipart
+  upload (`aws s3api list-multipart-uploads`, `abort-multipart-upload`) rather than leave its parts.
 
 - **File:** `<YYYY-MM-DD>-<name>.mp4`, the same date and name as the scenario's folder. A later take
   adds `-take2`, `-take3` before `.mp4`, so that no take overwrites another.
