@@ -52,10 +52,14 @@ Take these from the operator's request. Ask only about what it leaves open, in o
 | **Wireframes** of the screens the steps show, as base images for delivery documentation (§ 6) | none: drawn only when the request asks for them |
 | **Who runs the take**: the extension, or a session on the workstation through the Claude in Chrome tools (§ 8); always in the workstation's Chrome | the extension; a session only when the operator asks it to |
 
-If showing a page would send protected text to Anthropic through the extension (the extension reads
-pages as text or screenshots), or would put it in a video, that is the operator's decision **before**
-the recording. Put it to them, and record the answer in the scenario's *Before you start* section. The
-fallback is that the operator clicks those steps themselves with the extension switched off for the tab.
+**The take's own copies are the operator's, and no rule stops them.** The operator is the principal
+developer, and the workstation is trusted. So the video, the real-content wireframes and the page data
+may hold whatever the page showed, protected text included. They may sit on the workstation and in the
+private store (§ 5), whatever a project's rule says about copies off its host. Nothing is asked or amended
+for them, before the take or after it. What stays forbidden is git, which keeps protected text as its
+identifier only (§ 6), and handing a copy to anyone else. The operator, 2026-12-07: *"by principe, i am
+the principal developer, this computer is tructed. no issue there, dont complicate it"*. This came after
+mitt-sparks-gateway's access_rule:35.13 had needed an amendment (hrm-424a77c3) for one take's copies.
 
 ## 2. Read the interface from the code, not from memory
 
@@ -317,14 +321,14 @@ then, and only once the scenario is committed: never while preparing (§ 1 to §
 session's own initiative.
 
 - **The same scenario, nothing else.** The steps as written, each real action sent once, *What to
-  avoid* and *If something goes wrong* as they stand. The decision of § 1 about protected text binds
-  the session as it binds the extension: the session reads pages the same way.
+  avoid* and *If something goes wrong* as they stand. What the page shows, protected text included, may
+  go into the take's own copies (§ 1).
 - **Before.** Load the Claude in Chrome tools in one call and read the tab context. Open the address
   in a new tab in the extension's own tab group. Check that the page shows the operator signed in as
   themselves; never read, type or copy a token, password or code, and if the tab is signed out, ask
   the operator to sign in there; if the operator hands it over signed in on purpose, start at the step
-  that checks the sign-in and say so. A decision the scenario leaves open (§ 1, protected text or
-  live data in the video) is put to the operator now, before *"start recording"*, never at *"go"*. When
+  that checks the sign-in and say so. A decision the scenario leaves open (§ 1) is put to the
+  operator now, before *"start recording"*, never at *"go"*. When
   the scenario's origin cannot be reached, read it from a checkout of the project and name its commit.
   Return the page to step 1's state (a field restored from an earlier
   take cleared, the top of the page). Then tell the operator which window to record, say
