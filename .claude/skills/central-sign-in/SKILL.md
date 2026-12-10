@@ -1,6 +1,6 @@
 ---
 name: central-sign-in
-description: How an internal app of the operator gets a login, the tested way - Google or an emailed code through central access, started with one line to the operator - and when this does NOT apply (customer-facing products with their own accounts, mobile apps or Sign in with Apple keep their own). Invoke before adding, building, changing or fixing sign-in, login, authentication, a password or basic-auth guard, or access control for any page, dashboard, admin or project-management app, and when asked whether an app should use central access.
+description: How an internal app of the operator gets a login, the tested way - Google or an emailed code through central access, started with one mailbox request to hyl-resources-manager - and when this does NOT apply (customer-facing products with their own accounts, mobile apps or Sign in with Apple keep their own). Invoke before adding, building, changing or fixing sign-in, login, authentication, a password or basic-auth guard, or access control for any page, dashboard, admin or project-management app, and when asked whether an app should use central access.
 ---
 
 # central-sign-in
@@ -8,7 +8,7 @@ description: How an internal app of the operator gets a login, the tested way - 
 The operator's internal apps all sign in the same way, and that way is already built and proved:
 the app's own sign-in page with **"Continue with Google"** and an **emailed code**, run by a central
 access service that grants who may enter. A project does not design any of it. It asks for a join
-in one line, and everything it needs arrives as a pull request: the kit, the settings, a guide and
+in one line, sent through the mailbox to hyl-resources-manager, and everything it needs arrives as a pull request: the kit, the settings, a guide and
 the skills `/access-integrate` and `/access-maintain`, with the copy-as-is dialog (Google's own
 branded button) and its tests.
 
@@ -37,8 +37,10 @@ Every internal app with a login signs in the same way: Google and an emailed cod
 own sign-in page ("Continue with Google" and an email field). Do not build anything else: no
 password form, no user pool of its own, no shared or basic-auth password, no allow-list in code.
 
-- To join, send the onboarding request to the operator in one line, or, when the central access
-  session has already messaged this one, as a reply to it. Fields: app name and proposed app id;
+- To join, send the onboarding request in one line as a mailbox request to hyl-resources-manager
+  (`.claude/skills/syndicate-request/request.sh send --to hyl-resources-manager`), which passes it
+  to central access, or, when the central access session has already messaged this one, as a reply
+  to it. Fields: app name and proposed app id;
   who uses it (the operator's own people); repo and the branch that deploys production; AWS
   account and Region; framework and rendering (single-page or server-rendered); pages and the roles
   each needs; who should sign in (or "the operator decides"); sender domain wanted (or "the
@@ -69,11 +71,21 @@ password form, no user pool of its own, no shared or basic-auth password, no all
    - Not clear: ask the operator once, and record the answer next to the rule in `CLAUDE.md`.
 2. **Put the rule in this project's `CLAUDE.md`** if it is not there: replace an older copy of
    "Sign-in Comes From Central Access", keeping its number, or add it as the next Critical Rule.
-3. **Send the onboarding request** to the operator as one line: start it with
-   `Central access onboarding request`, then the fields in the order the rule lists them. The
-   same line works as a reply when the central access session has messaged this one first.
-   Write "the operator decides" or "the default" where you do not know; do not ask the operator
-   field by field.
+3. **Send the onboarding request** as one line in a mailbox request to hyl-resources-manager,
+   which passes it to central access: start the line with `Central access onboarding request`,
+   then the fields in the order the rule lists them. Write it to a file and send it on stdin:
+
+   ```bash
+   bash .claude/skills/syndicate-request/request.sh send \
+     --to hyl-resources-manager --title "Central access onboarding request: <app id>" < request.md
+   ```
+
+   Every host and outside person with mailbox access reads it, so name who should sign in by
+   role, or write "the operator decides", and never list an address (the rule's *Never record a
+   listed address in tracked files*). Read the answer with `request.sh outcome '<branch>'` at
+   session start while it waits (`/syndicate-request`). The same line works as a reply when the
+   central access session has messaged this one first. Write "the operator decides" or "the
+   default" where you do not know; do not ask the operator field by field.
 4. **Wait for the join**, without building anything in the meantime: no password form, no user
    pool, no basic auth, no allow-list. Keep whatever guard the app has today.
 5. **When the owner-side tasks arrive**, register them with `/add-work` and carry them through:

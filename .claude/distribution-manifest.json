@@ -1,7 +1,7 @@
 {
   "_comment": "Written by /distribute-defaults. Proves the engine delivered these exact bytes. /repo-hygiene reads this BEFORE classifying any default as hand-edited. A hash match here means DELIVERED, whatever the git state. Never edit by hand.",
-  "written_at": "2026-12-07T20:08:09Z",
-  "canonical_commit": "d1402f44dc7632998dff8c3829fb321f1856af06",
+  "written_at": "2026-12-10T10:14:37Z",
+  "canonical_commit": "8ad5bae961a138f98ac0ff67f129ccceb1cf6cbb",
   "files": {
     ".claude/commands/add-work.md": { "sha256": "405224ea6e4021449a5e4f59bfd7362eb8a8e347bf5c7b6b6d22c380caa41830", "source": "canonical" },
     ".claude/commands/check-aws.md": { "sha256": "0d72e62637cbebd98457502de045f37cec23ad74db30060f7993d259c1f9da00", "source": "canonical" },
@@ -27,7 +27,7 @@
     ".claude/skills/docs-check/SKILL.md": { "sha256": "e9b6ccf30d5e0cf9b1a6a65882a90fc9466fcd00f4b68b6b14f1e1cfbf3d6668", "source": "canonical" },
     ".claude/skills/decision-guard/decision_guard.py": { "sha256": "85078b3b5ddfb3284fdb7a8555cb6370348c0181b52a76f8f82bf176fc038418", "source": "canonical" },
     ".claude/skills/decision-guard/SKILL.md": { "sha256": "eac00b6c5c105f6c2318ecf058dfed8c000c0b75cd63b353ab0675f33d060870", "source": "canonical" },
-    ".claude/skills/central-sign-in/SKILL.md": { "sha256": "0261943610227cd5dde8959fe7d339d7dd291bc30219e237c2a46dec1269bf18", "source": "canonical" },
+    ".claude/skills/central-sign-in/SKILL.md": { "sha256": "f3cc7dc01a57e2d9dee7c1ae2e1d3dd6a0c4953880ee064d44e41fa286857bbd", "source": "canonical" },
     ".claude/skills/impact-preview/impact_preview.py": { "sha256": "ea47c466ac9f11e5b1d625a147c484d53dbeace940b433cf00867d90f6bcfc59", "source": "canonical" },
     ".claude/skills/impact-preview/router.py": { "sha256": "1c84a8fda3710d28f15eeff9b6e88e94b25dd52a212fdf532e2286daeeb09df8", "source": "canonical" },
     ".claude/skills/impact-preview/SKILL.md": { "sha256": "3951f9324862606dcfa2119b66e34f82633d364379519499eaca719422550cd8", "source": "canonical" },
@@ -68,7 +68,7 @@
     ".agents/skills/docs-check/SKILL.md": { "sha256": "8a516961a815ca0e0471b1a8e9e31e3b87027c3eeba7ba0d6c9908f0f25c90fc", "source": "canonical" },
     ".agents/skills/syndicate-refresh-remote/SKILL.md": { "sha256": "fe3eeae51fa43ee3713e5d6526cdce00dfac8f97548098c5bc1d19c7f90c67e2", "source": "canonical" },
     ".agents/skills/decision-guard/SKILL.md": { "sha256": "99eb5fccc86720c28ef194defa5820bc6fbfa0c9cf52a0181dfb65b52682cf6a", "source": "canonical" },
-    ".agents/skills/central-sign-in/SKILL.md": { "sha256": "145c91962dbc2c9854a629619a846f9545c1b693380763147aa085b147c6a9c9", "source": "canonical" },
+    ".agents/skills/central-sign-in/SKILL.md": { "sha256": "86532b6538fb8075795713ab254ec8ea3a35a6566a94521c5e02911c9ce4cd2d", "source": "canonical" },
     ".agents/skills/impact-preview/SKILL.md": { "sha256": "51ce18a6b9cab38444e239c4abda29e38fdeab3a7b6acdd2cc65b66a8575614d", "source": "canonical" },
     ".agents/skills/setup/SKILL.md": { "sha256": "d07b7f6a6baf7892b2a6ff087f316a5814f4c836565eae3cd7fa16abd9eeaf40", "source": "canonical" },
     ".agents/skills/overlay-check/SKILL.md": { "sha256": "36b5416af34a481ea45d94a685ee17d9377b48d68d5cb6bfd898a653b82445b5", "source": "canonical" },
